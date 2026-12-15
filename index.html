@@ -1,0 +1,4261 @@
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import {
+  Shield,
+  Swords,
+  Sparkles,
+  BookOpen,
+  Backpack,
+  ScrollText,
+  TrendingUp,
+  Dices,
+  ChevronDown,
+  ChevronUp,
+  Plus,
+  Minus,
+  Moon,
+  Sun,
+  Download,
+  Upload,
+  RotateCcw,
+  Check,
+  X,
+  Heart,
+  Zap,
+  Eye,
+  Footprints,
+  Trash2,
+  Sliders,
+  Info,
+  Award,
+  Flame,
+  Coins
+} from 'lucide-react';
+
+// ============================================================================
+// CONSTANTES, DADOS OFICIAIS E PROGRESSÃO LINEAR (NÍVEL 1 AO 20)
+// ============================================================================
+
+const STORAGE_KEY = 'avery_chaplin_sheet_v2';
+
+const ABILITY_META = [
+  {
+    key: 'for',
+    label: 'Força',
+    short: 'FOR',
+    desc: 'Mede a potência física, capacidade atlética e o impacto de golpes corpo a corpo tradicionais, além de empurrar, carregar ou quebrar objetos.'
+  },
+  {
+    key: 'des',
+    label: 'Destreza',
+    short: 'DES',
+    desc: 'Mede agilidade, reflexos, equilíbrio e precisão. Rege a iniciativa, a Classe de Armadura sem armadura, ataques com armas de Monge e esquiva de efeitos em área.'
+  },
+  {
+    key: 'con',
+    label: 'Constituição',
+    short: 'CON',
+    desc: 'Mede saúde, vigor e resistência física. Determina pontos de vida adicionais por nível, manutenção de concentração em magias e resistência a venenos e fadiga.'
+  },
+  {
+    key: 'int',
+    label: 'Inteligência',
+    short: 'INT',
+    desc: 'Mede acuidade mental, memória e raciocínio dedutivo. Aplicada em investigação, conhecimento arcano, histórico, natural e religioso.'
+  },
+  {
+    key: 'sab',
+    label: 'Sabedoria',
+    short: 'SAB',
+    desc: 'Mede percepção, intuição e sintonia com o ambiente. Rege a Defesa sem Armadura do Monge, a CD das habilidades de Ki, a percepção passiva e a conjuração divina e élfica.'
+  },
+  {
+    key: 'car',
+    label: 'Carisma',
+    short: 'CAR',
+    desc: 'Mede força de personalidade, presença e capacidade de influência. É o atributo de conjuração inata do Feiticeiro.'
+  }
+];
+
+const SKILLS_META = [
+  { key: 'acrobacia', name: 'Acrobacia', ability: 'des', proficient: true, desc: 'Manter o equilíbrio em superfícies instáveis, realizar manobras ágeis, cair com controle ou escapar de agarrões.' },
+  { key: 'adestrar', name: 'Adestrar Animais', ability: 'sab', proficient: false, desc: 'Acalmar animais domesticados ou selvagens, intuir suas intenções ou guiar montarias em situações perigosas.' },
+  { key: 'arcanismo', name: 'Arcanismo', ability: 'int', proficient: false, desc: 'Recordar conhecimentos sobre magias, itens mágicos, símbolos místicos, tradições arcanas e planos de existência.' },
+  { key: 'atletismo', name: 'Atletismo', ability: 'for', proficient: false, desc: 'Escalar, saltar longas distâncias, nadar em correntezas fortes ou realizar esforços físicos brutos.' },
+  { key: 'atuacao', name: 'Atuação', ability: 'car', proficient: false, desc: 'Entreter uma plateia com música, dança, teatro, narração ou qualquer outra forma de expressão artística.' },
+  { key: 'enganacao', name: 'Enganação', ability: 'car', proficient: true, desc: 'Ocultar a verdade de forma convincente por meio de palavras, omissões, blefes ou disfarces comportamentais.' },
+  { key: 'furtividade', name: 'Furtividade', ability: 'des', proficient: true, desc: 'Esconder-se de inimigos, mover-se em silêncio, esgueirar-se por guardas e evitar ser notado.' },
+  { key: 'historia', name: 'História', ability: 'int', proficient: false, desc: 'Lembrar eventos históricos, figuras lendárias, reinos antigos, disputas passadas e linhagens.' },
+  { key: 'intimidacao', name: 'Intimidação', ability: 'car', proficient: false, desc: 'Influenciar outros por meio de ameaças diretas, postura hostil ou demonstração de perigo.' },
+  { key: 'intuicao', name: 'Intuição', ability: 'sab', proficient: true, desc: 'Determinar as verdadeiras intenções de uma criatura, detectar mentiras e ler linguagem corporal.' },
+  { key: 'investigacao', name: 'Investigação', ability: 'int', proficient: false, desc: 'Procurar pistas, deduzir a localização de objetos ocultos, analisar cenas e desvendar mecanismos.' },
+  { key: 'medicina', name: 'Medicina', ability: 'sab', proficient: false, desc: 'Estabilizar um companheiro moribundo, diagnosticar doenças e tratar ferimentos sem magia.' },
+  { key: 'natureza', name: 'Natureza', ability: 'int', proficient: false, desc: 'Recordar conhecimentos sobre terreno, plantas, animais, clima e ciclos naturais.' },
+  { key: 'percepcao', name: 'Percepção', ability: 'sab', proficient: true, desc: 'Notar a presença de algo oculto, ouvir ruídos sutis ou detectar detalhes à distância usando os sentidos.' },
+  { key: 'persuasao', name: 'Persuasão', ability: 'car', proficient: false, desc: 'Influenciar alguém com tato, diplomacia, boa-fé ou argumentos convincentes.' },
+  { key: 'prestidigitacao', name: 'Prestidigitação', ability: 'des', proficient: false, desc: 'Destreza manual fina: esconder pequenos objetos, abrir bolsos ou realizar truques de mão.' },
+  { key: 'religiao', name: 'Religião', ability: 'int', proficient: false, desc: 'Recordar conhecimentos sobre divindades, ritos, orações, hierarquias eclesiásticas e símbolos sagrados.' },
+  { key: 'sobrevivencia', name: 'Sobrevivência', ability: 'sab', proficient: false, desc: 'Seguir rastros, caçar, orientar-se em ambientes selvagens, prever o clima e evitar perigos naturais.' }
+];
+
+const HIGH_ELF_CANTRIPS = [
+  {
+    name: 'Ilusão Menor',
+    castingTime: '1 Ação',
+    range: '9m',
+    components: 'S, M (um pouco de lã)',
+    duration: '1 minuto',
+    desc: 'Você cria um som ou a imagem de um objeto dentro do alcance que dura pela duração. A imagem não pode ser maior que um cubo de 1,5m e não produz som, luz ou cheiro. Interação física revela a ilusão; uma criatura pode usar a ação de Investigação contra sua CD de magia para reconhecê-la.'
+  },
+  {
+    name: 'Mãos Mágicas',
+    castingTime: '1 Ação',
+    range: '9m',
+    components: 'V, S',
+    duration: '1 minuto',
+    desc: 'Uma mão espectral flutuante surge em um ponto à sua escolha. Pode manipular objetos, abrir portas destrancadas, guardar ou retirar itens de recipientes abertos e carregar até 5 kg. Não pode atacar ou ativar itens mágicos.'
+  },
+  {
+    name: 'Prestidigitação',
+    castingTime: '1 Ação',
+    range: '3m',
+    components: 'V, S',
+    duration: 'Até 1 hora',
+    desc: 'Pequeno truque arcano: cria efeito sensorial inofensivo, acende/apaga velas ou tochas, limpa ou suja um objeto pequeno, aquece/esfria/tempera material inanimado ou cria uma marca/bugiganga ilusória momentânea.'
+  },
+  {
+    name: 'Mensagem',
+    castingTime: '1 Ação',
+    range: '36m',
+    components: 'V, S, M (um fio de cobre)',
+    duration: '1 rodada',
+    desc: 'Você aponta para uma criatura dentro do alcance e sussurra uma mensagem que apenas ela ouve, podendo responder em um sussurro que apenas você escuta. Atravessa objetos sólidos se você conhecer o alvo, mas é bloqueada por 30cm de pedra, 2,5cm de metal comum ou 90cm de madeira.'
+  },
+  {
+    name: 'Luz',
+    castingTime: '1 Ação',
+    range: 'Toque',
+    components: 'V, M (um vaga-lume ou musgo fosforescente)',
+    duration: '1 hora',
+    desc: 'Você toca um objeto que não seja maior que 3 metros em qualquer dimensão. O objeto emite luz plena em um raio de 6 metros e penumbra por mais 6 metros.'
+  },
+  {
+    name: 'Consertar',
+    castingTime: '1 minuto',
+    range: 'Toque',
+    components: 'V, S, M (dois ímãs)',
+    duration: 'Instantânea',
+    desc: 'Repara uma única quebra ou rasgo em um objeto que você tocar (como uma corrente partida, uma chave quebrada ou uma capa rasgada), desde que o dano não exceda 30 cm em qualquer dimensão.'
+  },
+  {
+    name: 'Raio de Gelo',
+    castingTime: '1 Ação',
+    range: '18m',
+    components: 'V, S',
+    duration: 'Instantânea',
+    desc: 'Um raio gélido azul-claro dispara em direção a uma criatura no alcance. Faça um ataque mágico à distância. Ao acertar, causa 1d8 de dano de frio (escala no Nv 5, 11 e 17) e reduz o deslocamento do alvo em 3m até o início do seu próximo turno.'
+  },
+  {
+    name: 'Raio de Fogo',
+    castingTime: '1 Ação',
+    range: '36m',
+    components: 'V, S',
+    duration: 'Instantânea',
+    desc: 'Você arremessa um dardo de fogo em uma criatura ou objeto no alcance. Faça um ataque mágico à distância. Ao acertar, causa 1d10 de dano de fogo (escala no Nv 5, 11 e 17). Objetos inflamáveis não vestidos ou carregados incendeiam.'
+  },
+  {
+    name: 'Toque Arrepiante',
+    castingTime: '1 Ação',
+    range: 'Toque',
+    components: 'V, S',
+    duration: 'Instantânea',
+    desc: 'Faça um ataque mágico corpo a corpo contra uma criatura no alcance. Ao acertar, o alvo sofre 1d10 de dano necrótico (escala no Nv 5, 11 e 17) e não pode recuperar pontos de vida até o final do seu próximo turno.'
+  },
+  {
+    name: 'Elementalismo',
+    castingTime: '1 Ação',
+    range: '9m',
+    components: 'V, S',
+    duration: 'Instantânea',
+    desc: 'Você exerce controle sutil sobre os elementos (ar, terra, fogo ou água) para criar pequenos efeitos utilitários e sensoriais em um cubo de 1,5m dentro do alcance.'
+  }
+];
+
+const SPELL_SLOTS_BY_LEVEL = {
+  1: { 1: 2 },
+  2: { 1: 2 },
+  3: { 1: 2 },
+  4: { 1: 2 },
+  5: { 1: 2 },
+  6: { 1: 2 },
+  7: { 1: 2 },
+  8: { 1: 2 },
+  9: { 1: 2 },
+  10: { 1: 2 },
+  11: { 1: 2 },
+  12: { 1: 2 },
+  13: { 1: 3 },
+  14: { 1: 4, 2: 2 },
+  15: { 1: 4, 2: 3 },
+  16: { 1: 4, 2: 3, 3: 2 },
+  17: { 1: 4, 2: 3, 3: 3 },
+  18: { 1: 4, 2: 3, 3: 3, 4: 1 },
+  19: { 1: 4, 2: 3, 3: 3, 4: 2 },
+  20: { 1: 4, 2: 3, 3: 3, 4: 3, 5: 1 }
+};
+
+const LEVEL_TIMELINE = [
+  {
+    level: 1,
+    classAdded: 'Feiticeiro 1 (Magia das Sombras)',
+    hpGain: 8,
+    hd: '1d6',
+    gains: [
+      'Espécie High Elf (2024): Ancestralidade Feérica, Sentidos Aguçados, Transe, Truque racial',
+      'Antecedente: Tocado pelo Limiar (Haunted One)',
+      'Olhos da Escuridão (Visão no Escuro 36m)',
+      'Força da Tumba',
+      'Truques de Feiticeiro (4) e Magias de 1º Círculo (Escudo Arcano, Silvery Barbs)'
+    ]
+  },
+  {
+    level: 2,
+    classAdded: 'Monge 1',
+    hpGain: 7,
+    hd: '1d8',
+    gains: [
+      'Defesa sem Armadura (CA = 10 + DES + SAB)',
+      'Artes Marciais (2024): dado 1d6, Destreza na Dao e Golpe Desarmado como Ação Bônus'
+    ]
+  },
+  {
+    level: 3,
+    classAdded: 'Monge 2',
+    hpGain: 7,
+    hd: '1d8',
+    gains: [
+      'Pontos de Ki (2): Rajada de Golpes, Defesa Paciente, Passo do Vento',
+      'Arma Dedicada',
+      'Movimento sem Armadura (+3m → 12m)',
+      'Linhagem High Elf: Detectar Magia (1x/Descanso Longo)'
+    ]
+  },
+  {
+    level: 4,
+    classAdded: 'Monge 3 (Caminho da Longa Morte)',
+    hpGain: 7,
+    hd: '1d8',
+    gains: [
+      'Tradição Monástica: Caminho da Longa Morte',
+      'Toque da Morte (PV temporários = mod SAB + nível de Monge)',
+      'Defletir Projéteis (Reação: reduz 1d10 + DES + nível de Monge)',
+      'Pontos de Ki: 3'
+    ]
+  },
+  {
+    level: 5,
+    classAdded: 'Monge 4',
+    hpGain: 7,
+    hd: '1d8',
+    gains: [
+      'Aumento de Atributo (ASI): +2 Destreza (DES → 18)',
+      'Bônus de Proficiência sobe para +3',
+      'Queda Lenta (Reação: reduz 5 × nível de Monge)',
+      'Linhagem High Elf: Passo Nebuloso (1x/Descanso Longo)',
+      'Pontos de Ki: 4'
+    ]
+  },
+  {
+    level: 6,
+    classAdded: 'Monge 5',
+    hpGain: 7,
+    hd: '1d8',
+    gains: [
+      'Ataque Extra (2 ataques por Ação de Ataque)',
+      'Ataque Atordoante (1 Ki, salvaguarda de CON)',
+      'Dado de Artes Marciais sobe para 1d8',
+      'Pontos de Ki: 5'
+    ]
+  },
+  {
+    level: 7,
+    classAdded: 'Monge 6',
+    hpGain: 7,
+    hd: '1d8',
+    gains: [
+      'Hora da Colheita (Ação, 9m, salvaguarda de SAB)',
+      'Golpes Energizados (ataques desarmados contam como mágicos)',
+      'Movimento sem Armadura (13,5m)',
+      'Pontos de Ki: 6'
+    ]
+  },
+  {
+    level: 8,
+    classAdded: 'Monge 7',
+    hpGain: 7,
+    hd: '1d8',
+    gains: [
+      'Evasão (salvaguardas de DES)',
+      'Quietude Mental (Ação encerra Enfeitiçado ou Amedrontado)',
+      'Pontos de Ki: 7'
+    ]
+  },
+  {
+    level: 9,
+    classAdded: 'Monge 8',
+    hpGain: 7,
+    hd: '1d8',
+    gains: [
+      'Talento: Sortudo (3 pontos por Descanso Longo)',
+      'Bônus de Proficiência sobe para +4',
+      'Pontos de Ki: 8'
+    ]
+  },
+  {
+    level: 10,
+    classAdded: 'Monge 9',
+    hpGain: 7,
+    hd: '1d8',
+    gains: [
+      'Movimento sem Armadura Aprimorado (paredes verticais e líquidos)',
+      'Pontos de Ki: 9'
+    ]
+  },
+  {
+    level: 11,
+    classAdded: 'Monge 10',
+    hpGain: 7,
+    hd: '1d8',
+    gains: [
+      'Pureza do Corpo (imunidade a doenças e veneno)',
+      'Movimento sem Armadura (15m)',
+      'Pontos de Ki: 10'
+    ]
+  },
+  {
+    level: 12,
+    classAdded: 'Monge 11',
+    hpGain: 7,
+    hd: '1d8',
+    gains: [
+      'Maestria da Morte',
+      'Dado de Artes Marciais sobe para 1d10',
+      'Pontos de Ki: 11'
+    ]
+  },
+  {
+    level: 13,
+    classAdded: 'Clérigo 1 (Domínio da Sepultura)',
+    hpGain: 7,
+    hd: '1d8',
+    gains: [
+      'Bônus de Proficiência sobe para +5',
+      'Círculo da Mortalidade e Olhos da Sepultura',
+      'Truques de Clérigo (Estabilizar, Orientação, Taumaturgia, Chama Sagrada, Consertar)',
+      'Magias de 1º Círculo (Domínio: Perdição, Vida Falsa; Preparadas: Palavra Curativa, Escudo da Fé, Bênção)',
+      'Espaços de Magia: 1º Círculo (3)'
+    ]
+  },
+  {
+    level: 14,
+    classAdded: 'Clérigo 2',
+    hpGain: 7,
+    hd: '1d8',
+    gains: [
+      'Canalizar Divindade (1x/Descanso Curto): Caminho para a Sepultura e Expulsar Mortos-Vivos',
+      'Espaços de Magia: 1º (4), 2º (2)'
+    ]
+  },
+  {
+    level: 15,
+    classAdded: 'Clérigo 3',
+    hpGain: 7,
+    hd: '1d8',
+    gains: [
+      'Magias de 2º Círculo (Domínio: Repouso Tranquilo, Raio do Enfraquecimento; Preparadas: Ajuda, Restauração Menor, Arma Espiritual)',
+      'Espaços de Magia: 1º (4), 2º (3)'
+    ]
+  },
+  {
+    level: 16,
+    classAdded: 'Clérigo 4',
+    hpGain: 7,
+    hd: '1d8',
+    gains: [
+      'Aumento de Atributo (ASI): +2 Destreza (DES → 20)',
+      'Espaços de Magia: 1º (4), 2º (3), 3º (2)'
+    ]
+  },
+  {
+    level: 17,
+    classAdded: 'Clérigo 5',
+    hpGain: 7,
+    hd: '1d8',
+    gains: [
+      'Bônus de Proficiência sobe para +6',
+      'Magias de 3º Círculo (Domínio: Revivificar, Toque Vampírico; Preparadas: Palavra Curativa em Massa, Guardiões Espirituais)',
+      'Espaços de Magia: 1º (4), 2º (3), 3º (3)'
+    ]
+  },
+  {
+    level: 18,
+    classAdded: 'Clérigo 6',
+    hpGain: 7,
+    hd: '1d8',
+    gains: [
+      'Sentinela às Portas da Morte',
+      'Canalizar Divindade sobe para 2x/Descanso Curto',
+      'Espaços de Magia: 1º (4), 2º (3), 3º (3), 4º (1)'
+    ]
+  },
+  {
+    level: 19,
+    classAdded: 'Clérigo 7',
+    hpGain: 7,
+    hd: '1d8',
+    gains: [
+      'Magias de 4º Círculo (Domínio: Praga, Proteção contra a Morte; Preparadas: Dissipar Magia, Movimentação Livre, Banimento)',
+      'Espaços de Magia: 1º (4), 2º (3), 3º (3), 4º (2)'
+    ]
+  },
+  {
+    level: 20,
+    classAdded: 'Clérigo 8',
+    hpGain: 7,
+    hd: '1d8',
+    gains: [
+      'Aumento de Atributo (ASI): +2 Sabedoria (SAB → 16)',
+      'Golpes Abençoados (+1d8 de dano radiante 1x por turno)',
+      'Espaços de Magia: 1º (4), 2º (3), 3º (3), 4º (3), 5º (1)'
+    ]
+  }
+];
+
+const SPELLS_CATALOG = [
+  // Truques Feiticeiro (Nv 1)
+  {
+    id: 'booming_blade',
+    name: 'Lâmina Estrondante (Booming Blade)',
+    circle: 0,
+    minLevel: 1,
+    source: 'Feiticeiro (CAR)',
+    castingTime: '1 Ação',
+    range: 'Pessoal (1,5m)',
+    components: 'S, M (uma arma corpo a corpo)',
+    duration: '1 rodada',
+    desc: 'Você brande a arma usada na conjuração e realiza um ataque corpo a corpo contra uma criatura a até 1,5m. Ao acertar, o alvo sofre os efeitos normais do ataque e fica envolto em energia trovejante até o início do seu próximo turno. Se o alvo se mover voluntariamente 1,5m ou mais antes disso, sofre 1d8 de dano trovejante e a magia termina. No 5º nível o ataque causa +1d8 trovejante (e 2d8 ao mover); no 11º nível, +2d8 (3d8 ao mover); no 17º nível, +3d8 (4d8 ao mover).'
+  },
+  {
+    id: 'mage_hand',
+    name: 'Mãos Mágicas (Mage Hand)',
+    circle: 0,
+    minLevel: 1,
+    source: 'Feiticeiro (CAR)',
+    castingTime: '1 Ação',
+    range: '9m',
+    components: 'V, S',
+    duration: '1 minuto',
+    desc: 'Uma mão espectral flutuante aparece em um ponto à sua escolha. Você pode usá-la para manipular um objeto, abrir uma porta ou recipiente destrancado, guardar ou retirar um item de um recipiente aberto ou derramar o conteúdo de um frasco. Ela pode carregar até 5 kg e não pode atacar nem ativar itens mágicos.'
+  },
+  {
+    id: 'prestidigitation',
+    name: 'Prestidigitação (Prestidigitation)',
+    circle: 0,
+    minLevel: 1,
+    source: 'Feiticeiro (CAR)',
+    castingTime: '1 Ação',
+    range: '3m',
+    components: 'V, S',
+    duration: 'Até 1 hora',
+    desc: 'Um truque mágico menor usado para efeitos sensoriais inofensivos, acender ou apagar pequenas chamas, limpar ou sujar objetos pequenos, resfriar/aquecer/temperar comida ou criar uma pequena marca ou bugiganga ilusória.'
+  },
+  {
+    id: 'message',
+    name: 'Mensagem (Message)',
+    circle: 0,
+    minLevel: 1,
+    source: 'Feiticeiro (CAR)',
+    castingTime: '1 Ação',
+    range: '36m',
+    components: 'V, S, M (um pequeno pedaço de fio de cobre)',
+    duration: '1 rodada',
+    desc: 'Você aponta seu dedo na direção de uma criatura dentro do alcance e sussurra uma mensagem. O alvo (e apenas o alvo) ouve a mensagem e pode responder em um sussurro que apenas você pode ouvir.'
+  },
+  // Truques Clérigo (Nv 13)
+  {
+    id: 'spare_the_dying',
+    name: 'Estabilizar (Spare the Dying)',
+    circle: 0,
+    minLevel: 13,
+    source: 'Clérigo — Sepultura (SAB)',
+    castingTime: '1 Ação Bônus (Sepultura)',
+    range: '9m (Sepultura)',
+    components: 'V, S',
+    duration: 'Instantânea',
+    desc: 'Você escolhe uma criatura viva com 0 pontos de vida dentro do alcance. A criatura se torna estável. Esta magia não tem efeito em mortos-vivos ou constructos.'
+  },
+  {
+    id: 'guidance',
+    name: 'Orientação (Guidance)',
+    circle: 0,
+    minLevel: 13,
+    source: 'Clérigo (SAB)',
+    castingTime: '1 Ação',
+    range: 'Toque',
+    components: 'V, S',
+    duration: 'Concentração, até 1 minuto',
+    desc: 'Você toca uma criatura voluntária. Uma vez antes da magia acabar, o alvo pode rolar 1d4 e adicionar o número rolado a um teste de atributo à escolha dele.'
+  },
+  {
+    id: 'thaumaturgy',
+    name: 'Taumaturgia (Thaumaturgy)',
+    circle: 0,
+    minLevel: 13,
+    source: 'Clérigo (SAB)',
+    castingTime: '1 Ação',
+    range: '9m',
+    components: 'V',
+    duration: 'Até 1 minuto',
+    desc: 'Manifesta uma pequena maravilha sobrenatural: sua voz ecoa três vezes mais alto, chamas tremulam ou mudam de cor, tremores inofensivos ocorrem no chão, um som instantâneo ecoa ou portas/janelas destrancadas se abrem ou fecham.'
+  },
+  {
+    id: 'sacred_flame',
+    name: 'Chama Sagrada (Sacred Flame)',
+    circle: 0,
+    minLevel: 13,
+    source: 'Clérigo (SAB)',
+    castingTime: '1 Ação',
+    range: '18m',
+    components: 'V, S',
+    duration: 'Instantânea',
+    desc: 'Radiação semelhante a chamas desce sobre uma criatura que você possa ver dentro do alcance. O alvo deve passar em uma salvaguarda de Destreza ou sofrer 1d8 de dano radiante (3d8 no Nv 13, 4d8 no Nv 17). O alvo não recebe benefício de cobertura para esta salvaguarda.'
+  },
+  {
+    id: 'mending_cleric',
+    name: 'Consertar (Mending)',
+    circle: 0,
+    minLevel: 13,
+    source: 'Clérigo (SAB)',
+    castingTime: '1 minuto',
+    range: 'Toque',
+    components: 'V, S, M (dois ímãs)',
+    duration: 'Instantânea',
+    desc: 'Repara uma única quebra ou rasgo em um objeto que você tocar, desde que não exceda 30 cm em qualquer dimensão.'
+  },
+
+  // 1º Círculo
+  {
+    id: 'shield',
+    name: 'Escudo Arcano (Shield)',
+    circle: 1,
+    minLevel: 1,
+    source: 'Feiticeiro (CAR)',
+    castingTime: '1 Reação',
+    range: 'Pessoal',
+    components: 'V, S',
+    duration: '1 rodada',
+    buffKey: 'shield',
+    desc: 'Uma barreira invisível de força mágica aparece e protege você. Até o início do seu próximo turno, você recebe +5 de bônus na CA, incluindo contra o ataque que ativou a reação, e não sofre dano de Mísseis Mágicos.'
+  },
+  {
+    id: 'silvery_barbs',
+    name: 'Silvery Barbs',
+    circle: 1,
+    minLevel: 1,
+    source: 'Feiticeiro (CAR)',
+    castingTime: '1 Reação',
+    range: '18m',
+    components: 'V',
+    duration: 'Instantânea',
+    desc: 'Quando uma criatura que você pode ver a até 18m obtém sucesso em uma jogada de ataque, teste de atributo ou salvaguarda, você a distrai magicamente, forçando-a a rerrolar o d20 e usar o menor resultado. Em seguida, escolha uma criatura diferente a até 18m (pode ser você mesmo) para receber Vantagem na próxima jogada de ataque, teste de atributo ou salvaguarda dentro de 1 minuto.'
+  },
+  {
+    id: 'detect_magic',
+    name: 'Detectar Magia (Detect Magic)',
+    circle: 1,
+    minLevel: 3,
+    source: 'High Elf (SAB · 1x/DL)',
+    freeKey: 'detectMagic',
+    castingTime: '1 Ação (Ritual)',
+    range: 'Pessoal',
+    components: 'V, S',
+    duration: 'Concentração, até 10 minutos',
+    desc: 'Pela duração, você sente a presença de magia a até 9 metros de você. Se sentir magia dessa forma, pode usar sua ação para ver uma aura tênue ao redor de qualquer criatura ou objeto visível na área que carregue magia e descobrir sua escola.'
+  },
+  {
+    id: 'bane',
+    name: 'Perdição (Bane)',
+    circle: 1,
+    minLevel: 13,
+    source: 'Domínio da Sepultura (SAB)',
+    castingTime: '1 Ação',
+    range: '9m',
+    components: 'V, S, M (uma gota de sangue)',
+    duration: 'Concentração, até 1 minuto',
+    desc: 'Até três criaturas à sua escolha que você possa ver dentro do alcance devem realizar uma salvaguarda de Carisma. Sempre que um alvo que falhou fizer uma jogada de ataque ou salvaguarda antes da magia terminar, ele deve rolar 1d4 e subtrair o resultado.'
+  },
+  {
+    id: 'false_life',
+    name: 'Vida Falsa (False Life)',
+    circle: 1,
+    minLevel: 13,
+    source: 'Domínio da Sepultura (SAB)',
+    castingTime: '1 Ação',
+    range: 'Pessoal',
+    components: 'V, S, M (uma pequena quantidade de álcool)',
+    duration: '1 hora',
+    desc: 'Reforçando-se com um fac-símile necromântico de vida, você recebe 1d4 + 4 pontos de vida temporários pela duração (+5 por círculo acima do 1º).'
+  },
+  {
+    id: 'healing_word',
+    name: 'Palavra Curativa (Healing Word)',
+    circle: 1,
+    minLevel: 13,
+    source: 'Clérigo (SAB)',
+    castingTime: '1 Ação Bônus',
+    range: '18m',
+    components: 'V',
+    duration: 'Instantânea',
+    desc: 'Uma criatura à sua escolha que você possa ver dentro do alcance recupera pontos de vida iguais a 1d4 + seu modificador de conjuração (1d4 adicional por círculo acima do 1º). Em alvos com 0 PV, recupera o valor máximo nos dados devido ao Círculo da Mortalidade.'
+  },
+  {
+    id: 'shield_of_faith',
+    name: 'Escudo da Fé (Shield of Faith)',
+    circle: 1,
+    minLevel: 13,
+    source: 'Clérigo (SAB)',
+    castingTime: '1 Ação Bônus',
+    range: '18m',
+    components: 'V, S, M (um pequeno pergaminho)',
+    duration: 'Concentração, até 10 minutos',
+    buffKey: 'shieldOfFaith',
+    desc: 'Um campo cintilante envolve uma criatura à sua escolha dentro do alcance, concedendo +2 de bônus na CA pela duração.'
+  },
+  {
+    id: 'bless',
+    name: 'Bênção (Bless)',
+    circle: 1,
+    minLevel: 13,
+    source: 'Clérigo (SAB)',
+    castingTime: '1 Ação',
+    range: '9m',
+    components: 'V, S, M (uma borrifada de água benta)',
+    duration: 'Concentração, até 1 minuto',
+    buffKey: 'bless',
+    desc: 'Você abençoa até três criaturas à sua escolha dentro do alcance. Sempre que um alvo fizer uma jogada de ataque ou salvaguarda antes da magia acabar, ele pode rolar 1d4 e somar o resultado.'
+  },
+
+  // 2º Círculo
+  {
+    id: 'misty_step',
+    name: 'Passo Nebuloso (Misty Step)',
+    circle: 2,
+    minLevel: 5,
+    source: 'High Elf (SAB · 1x/DL)',
+    freeKey: 'mistyStep',
+    castingTime: '1 Ação Bônus',
+    range: 'Pessoal',
+    components: 'V',
+    duration: 'Instantânea',
+    desc: 'Brevemente cercado por uma névoa prateada, você se teleporta até 9 metros para um espaço desocupado que possa ver.'
+  },
+  {
+    id: 'gentle_repose',
+    name: 'Repouso Tranquilo (Gentle Repose)',
+    circle: 2,
+    minLevel: 15,
+    source: 'Domínio da Sepultura (SAB)',
+    castingTime: '1 Ação (Ritual)',
+    range: 'Toque',
+    components: 'V, S, M (pitada de sal e duas moedas de cobre)',
+    duration: '10 dias',
+    desc: 'Você toca um cadáver ou restos mortais. Pela duração, o alvo fica protegido contra decomposição e não pode se tornar um morto-vivo. A magia também estende o limite de tempo para ressuscitar o alvo.'
+  },
+  {
+    id: 'ray_of_enfeeblement',
+    name: 'Raio do Enfraquecimento (Ray of Enfeeblement)',
+    circle: 2,
+    minLevel: 15,
+    source: 'Domínio da Sepultura (SAB)',
+    castingTime: '1 Ação',
+    range: '18m',
+    components: 'V, S',
+    duration: 'Concentração, até 1 minuto',
+    desc: 'Um feixe negro de energia enfraquecedora dispara em direção a uma criatura no alcance. Faça um ataque mágico à distância. Ao acertar, o alvo causa apenas metade do dano com ataques de arma que usem Força até a magia terminar (pode fazer salvaguarda de CON no fim de cada turno).'
+  },
+  {
+    id: 'aid',
+    name: 'Ajuda (Aid)',
+    circle: 2,
+    minLevel: 15,
+    source: 'Clérigo (SAB)',
+    castingTime: '1 Ação',
+    range: '9m',
+    components: 'V, S, M (uma tira fina de tecido branco)',
+    duration: '8 horas',
+    buffKey: 'aid',
+    desc: 'Sua magia fortalece seus aliados com resistência e determinação. Escolha até três criaturas dentro do alcance. Os pontos de vida máximos e atuais de cada alvo aumentam em 5 pela duração (+5 adicionais por círculo acima do 2º).'
+  },
+  {
+    id: 'lesser_restoration',
+    name: 'Restauração Menor (Lesser Restoration)',
+    circle: 2,
+    minLevel: 15,
+    source: 'Clérigo (SAB)',
+    castingTime: '1 Ação',
+    range: 'Toque',
+    components: 'V, S',
+    duration: 'Instantânea',
+    desc: 'Você toca uma criatura e pode encerrar uma doença ou uma condição que a esteja afligindo: Cego, Surdo, Paralisado ou Envenenado.'
+  },
+  {
+    id: 'spiritual_weapon',
+    name: 'Arma Espiritual (Spiritual Weapon)',
+    circle: 2,
+    minLevel: 15,
+    source: 'Clérigo (SAB)',
+    castingTime: '1 Ação Bônus',
+    range: '18m',
+    components: 'V, S',
+    duration: '1 minuto',
+    desc: 'Você cria uma arma espectral flutuante dentro do alcance que dura pela duração. Ao conjurar, pode fazer um ataque mágico corpo a corpo contra uma criatura a 1,5m da arma, causando 1d8 + mod SAB de dano de energia. Como Ação Bônus nos turnos seguintes, pode mover a arma até 6m e repetir o ataque.'
+  },
+
+  // 3º Círculo
+  {
+    id: 'revivify',
+    name: 'Revivificar (Revivify)',
+    circle: 3,
+    minLevel: 17,
+    source: 'Domínio da Sepultura (SAB)',
+    castingTime: '1 Ação',
+    range: 'Toque',
+    components: 'V, S, M (diamantes no valor de 300 PO, consumidos)',
+    duration: 'Instantânea',
+    desc: 'Você toca uma criatura que tenha morrido dentro do último minuto. Essa criatura retorna à vida com 1 ponto de vida. Esta magia não pode trazer de volta quem morreu de velhice nem restaurar partes do corpo perdidas.'
+  },
+  {
+    id: 'vampiric_touch',
+    name: 'Toque Vampírico (Vampiric Touch)',
+    circle: 3,
+    minLevel: 17,
+    source: 'Domínio da Sepultura (SAB)',
+    castingTime: '1 Ação',
+    range: 'Pessoal',
+    components: 'V, S',
+    duration: 'Concentração, até 1 minuto',
+    desc: 'O toque de sua mão envolta em sombras pode drenar força vital. Faça um ataque mágico corpo a corpo contra uma criatura ao alcance. Ao acertar, o alvo sofre 3d6 de dano necrótico e você recupera pontos de vida iguais à metade do dano causado.'
+  },
+  {
+    id: 'mass_healing_word',
+    name: 'Palavra Curativa em Massa (Mass Healing Word)',
+    circle: 3,
+    minLevel: 17,
+    source: 'Clérigo (SAB)',
+    castingTime: '1 Ação Bônus',
+    range: '18m',
+    components: 'V',
+    duration: 'Instantânea',
+    desc: 'Até seis criaturas à sua escolha que você possa ver dentro do alcance recuperam pontos de vida iguais a 1d4 + seu modificador de conjuração (1d4 adicional por círculo acima do 3º).'
+  },
+  {
+    id: 'spirit_guardians',
+    name: 'Guardiões Espirituais (Spirit Guardians)',
+    circle: 3,
+    minLevel: 17,
+    source: 'Clérigo (SAB)',
+    castingTime: '1 Ação',
+    range: 'Pessoal (raio de 4,5m)',
+    components: 'V, S, M (símbolo sagrado)',
+    duration: 'Concentração, até 10 minutos',
+    desc: 'Espíritos protetores flutuam ao seu redor em um raio de 4,5m. O deslocamento de criaturas hostis na área é reduzido à metade; quando entram na área pela primeira vez no turno ou iniciam o turno nela, devem fazer salvaguarda de Sabedoria ou sofrer 3d8 de dano radiante ou necrótico (metade em sucesso).'
+  },
+
+  // 4º Círculo
+  {
+    id: 'blight',
+    name: 'Praga (Blight)',
+    circle: 4,
+    minLevel: 19,
+    source: 'Domínio da Sepultura (SAB)',
+    castingTime: '1 Ação',
+    range: '9m',
+    components: 'V, S',
+    duration: 'Instantânea',
+    desc: 'Energia necromântica drena umidade e vitalidade de uma criatura à sua escolha dentro do alcance. O alvo deve fazer salvaguarda de Constituição, sofrendo 8d8 de dano necrótico em falha ou metade em sucesso.'
+  },
+  {
+    id: 'death_ward',
+    name: 'Proteção contra a Morte (Death Ward)',
+    circle: 4,
+    minLevel: 19,
+    source: 'Domínio da Sepultura (SAB)',
+    castingTime: '1 Ação',
+    range: 'Toque',
+    components: 'V, S',
+    duration: '8 horas',
+    buffKey: 'deathWard',
+    subtle: true,
+    desc: 'Você toca uma criatura e lhe concede uma medida de proteção contra a morte. Na primeira vez que o alvo cair a 0 pontos de vida como resultado de sofrer dano, o alvo cai para 1 ponto de vida em vez disso, e a magia termina. Se o efeito for instantâneo de morte sem dano, esse efeito é anulado e a magia termina.'
+  },
+  {
+    id: 'dispel_magic',
+    name: 'Dissipar Magia (Dispel Magic)',
+    circle: 4,
+    minLevel: 19,
+    source: 'Clérigo (SAB)',
+    castingTime: '1 Ação',
+    range: '36m',
+    components: 'V, S',
+    duration: 'Instantânea',
+    desc: 'Escolha uma criatura, objeto ou efeito mágico dentro do alcance. Qualquer magia de 3º círculo ou inferior no alvo termina imediatamente. Para magias de 4º círculo ou superior, faça um teste de Sabedoria contra CD 10 + círculo da magia.'
+  },
+  {
+    id: 'freedom_of_movement',
+    name: 'Movimentação Livre (Freedom of Movement)',
+    circle: 4,
+    minLevel: 19,
+    source: 'Clérigo (SAB)',
+    castingTime: '1 Ação',
+    range: 'Toque',
+    components: 'V, S, M (uma tira de couro)',
+    duration: '1 hora',
+    desc: 'Pela duração, o movimento do alvo não é afetado por terreno difícil, e magias ou efeitos mágicos não podem reduzir seu deslocamento nem deixá-lo paralisado ou impedido. O alvo pode gastar 1,5m de movimento para escapar automaticamente de amarras não mágicas ou agarrões.'
+  },
+  {
+    id: 'banishment',
+    name: 'Banimento (Banishment)',
+    circle: 4,
+    minLevel: 19,
+    source: 'Clérigo (SAB)',
+    castingTime: '1 Ação',
+    range: '18m',
+    components: 'V, S, M (um item desagradável ao alvo)',
+    duration: 'Concentração, até 1 minuto',
+    desc: 'Você tenta enviar uma criatura que possa ver dentro do alcance para outro plano de existência. O alvo deve passar em uma salvaguarda de Carisma ou será banido pela duração.'
+  }
+];
+
+const INITIAL_EQUIPMENT = [
+  {
+    id: 'cloak_of_protection',
+    name: 'Manto da Proteção (Cloak of Protection)',
+    qty: 1,
+    magical: true,
+    attunable: true,
+    equipped: true,
+    attuned: true,
+    fixed: true,
+    desc: 'Item Mágico Incomum (requer sintonização). Concede +1 de bônus na Classe de Armadura e em todas as jogadas de salvaguarda enquanto vestido e sintonizado.'
+  },
+  {
+    id: 'dao',
+    name: 'Dao',
+    qty: 1,
+    magical: false,
+    attunable: false,
+    equipped: true,
+    attuned: false,
+    fixed: true,
+    desc: 'Espada larga chinesa curva herdada do amigo de infância de seu pai; lâmina grossa e resistente, equilibrada para uso em uma ou duas mãos. Conta como Arma de Monge (Versátil 1d8/1d10, Maestria Sap).'
+  },
+  {
+    id: 'dao_sheath',
+    name: 'Bainha da Dao',
+    qty: 1,
+    magical: false,
+    attunable: false,
+    equipped: true,
+    attuned: false,
+    fixed: true,
+    desc: 'Bainha reforçada de madeira escura e couro desgastado; serve também como foco prático para canalizar suas magias.'
+  },
+  {
+    id: 'water',
+    name: 'Água',
+    qty: 1,
+    magical: false,
+    attunable: false,
+    equipped: false,
+    attuned: false,
+    fixed: true,
+    desc: 'Cantil de couro simples preso à cintura, mantido sempre cheio para viagem.'
+  },
+  {
+    id: 'whetstone',
+    name: 'Pedra de Amolar e Óleo de Lâmina',
+    qty: 1,
+    magical: false,
+    attunable: false,
+    equipped: false,
+    attuned: false,
+    fixed: true,
+    desc: 'Conjunto básico de manutenção usado para manter o fio e a integridade da Dao.'
+  },
+  {
+    id: 'suture_kit',
+    name: 'Kit de Sutura Rústico',
+    qty: 1,
+    magical: false,
+    attunable: false,
+    equipped: false,
+    attuned: false,
+    fixed: true,
+    desc: 'Pequena bolsa de couro com agulha curva e linha cirúrgica, usada para refazer os pontos do rosto e do corpo quando abrem em combate.'
+  },
+  {
+    id: 'jerky',
+    name: 'Pacote de Carne Seca',
+    qty: 1,
+    magical: false,
+    attunable: false,
+    equipped: false,
+    attuned: false,
+    fixed: true,
+    desc: 'Porções simples de carne curada compradas na vila ao pé da montanha, práticas para viagem e para dividir com Dominus.'
+  },
+  {
+    id: 'assassin_finger',
+    name: 'Dedo de um dos assassinos',
+    qty: 1,
+    magical: false,
+    attunable: false,
+    equipped: false,
+    attuned: false,
+    fixed: true,
+    desc: 'Guardado no bolso interno do kimono como lembrancinha silenciosa.'
+  }
+];
+
+const VERBATIM_LORE = {
+  nome: 'Avery Chaplin',
+  frase: '"Yo, Hisashiburi!"',
+  jogador: 'Nary',
+  alinhamento: 'Neutro Puro',
+  objetivo: 'Ganhar o atributo Vorpal na Dao',
+  idade: '102',
+  altura: '1.75m',
+  peso: '68kg',
+  olhos: 'Azuis',
+  pele: 'Clara',
+  cabelos: 'Prateados e longos com tranças',
+  descricao:
+    'Um homem alto que veste um kimono azul escuro que não cobre os braços e um haori branco rasgado nos ombros, além de bandagens nos braços e braceletes com espinhos nos pulsos. Possui várias cicatrizes no corpo inteiro, primariamente de queimaduras, cortes e outros danos. Na cara, tem algumas partes com pontos.',
+  tracos:
+    'Ele é muito relaxado e leva tudo na boa, sem se importar muito com influências externas. Mas geralmente ele se incomoda quando algo vai incomodar ele (tentar matar ele), etc. Ele se importa com a sustentabilidade do grupo e todos sobreviverem.',
+  ideais: 'Ele acredita que todos tem a sua função na vida. A dele ele ainda não sabe.',
+  vinculos:
+    'Poucos. Tinha uma família mas ele a deixou para trás. Monges da Longa Morte no topo da montanha, na qual ele agora vive na base da mesma. Dominus, um dinossauro que mora dentro da montanha que ele convenientemente mora logo ao lado da caverna.',
+  defeitos: 'Seu desleixo é mostrado no combate, deixando ataques o acertar.',
+  historia:
+    'Avery nasceu de uma família de elfos bem tradicional. E nisso ele aprendeu a ser arrogante e um completo escárnio da natureza, um valentão que não se importava com os outros além de si mesmo. Mas por dentro ele só queria afundar o quão patético ele era usando toda essa atitude de babaca, querendo ser relevante na própria vida que era nada sem alguém movendo as cordas. Mas certo dia na escola depois de meses intrometendo e arruinando a vida de dois garotos, eles o encurralaram e esfaquearam-o várias vezes, deixando ele caído sangrando em uma sala que não usavam à meses. Entretanto, ele se levantou e com muita sorte conseguiu sair vivo dali. Os dois entretanto foram presos pela tentativa de assassinato, mas quando viram o Avery de pé, um deles teve um ataque cardíaco e morreu antes mesmo da pena. Ele acabou nos jornais por simplesmente "não morrer", e no dia seguinte, um maluco em delírio invadiu a sua casa. Esfaqueou o peito de Avery enquanto ainda dormia mas foi morto pelo pai de Avery com pancadas extremas na cabeça. Entretanto, por sorte, nenhum dos golpes acertaram órgãos vitais de Avery. A mãe o curou mas achou bem estranho. O pai por precaução procurou alguém que pudesse dar uma arma e ensinamento para o filho. Porém, ninguém queria colaborar. Mas, chegou um amigo dele que ele conhecia desde a infância e ofereceu uma dao (espada chinesa grossa e forte) para que Avery pudesse se defender. Como o próprio filho desse tal amigo morreu no útero de sua esposa, ele não pôde passar a katana para o mesmo. Com o coração apertado passou para Avery, mas esclareceu que não o treinaria. Avery foi aprendendo sozinho, apanhando um pouco por não saber muito. Passou a noite inteira treinando. No dia seguinte, ele sentiu um cheiro de queimado. Os pais foram forçado para fora de casa pelo desinteresse do assassino, mas ele fez questão de fechar tudo e forçar o Avery a queimar lá dentro. Mesmo caindo e se queimando inteiro, teve a sorte de pular pela janela e acabar caindo direto na cabeça do assassino, fincando a lâmina diretamente em seu rosto e o matando. Ele então ganhou uma reputação no submundo. "O Imortal". Mas depois disso tudo, ele decidiu que já acabou para a paciência dele com essa galera toda, e que iria embora para as montanhas. E ele realmente foi, escalou o topo da montanha e acabou por achar um templo de monges. Eles viram que o garoto não morria e decidiram o treinar em combate e no psicológico, para que ele parasse de valorizar a morte e focasse na vida, se tornando focado. Mas como todo bom recém-adulto, ele decidiu que já havia aprendido o suficiente e desceu para morar na base da montanha. Os monges carecas já estavam chatos o suficiente. Morando na base da montanha ele acabou por ter mais contato e facilidade com a sociedade, ficando longe de pessoas ruins e perto de comércio decente. Mas certo dia, acabou por ver um dinossauro surpreendentemente racional dentro da caverna da montanha, e então começou a compartilhar coisas com ele. Armadura básica, comida, etc. Até viraram amigos.',
+  aliados: 'Dominus o dinossauro e os monges da longa morte.',
+  simbolo: 'Nenhum.',
+  anotacoesJogador:
+    'Ele não se importa com o que ele não for amigo e geralmente vai querer ser o mais curto e prático o possível.',
+  observacoesMestre: 'Permitiu um cloak of protection, então tá legal :)',
+  peculiaridades: 'Zero',
+  lembretes: 'Objetivo: Ganhar o atributo Vorpal na Dao.'
+};
+
+// ============================================================================
+// FUNÇÕES AUXILIARES DE CÁLCULO E ESTADO INICIAL
+// ============================================================================
+
+const getMod = (score) => Math.floor((score - 10) / 2);
+const fmtMod = (val) => (val >= 0 ? `+${val}` : `${val}`);
+
+function getDerivedStats(level, cloakActive, buffs, vorpalActive) {
+  const monkLevel = Math.max(0, Math.min(11, level - 1));
+  const clericLevel = Math.max(0, level - 12);
+  const prof = Math.ceil(level / 4) + 1;
+
+  const scores = {
+    for: 8,
+    des: 16 + (level >= 5 ? 2 : 0) + (level >= 16 ? 2 : 0),
+    con: 14,
+    int: 9,
+    sab: 14 + (level >= 20 ? 2 : 0),
+    car: 15
+  };
+
+  const mods = {
+    for: getMod(scores.for),
+    des: getMod(scores.des),
+    con: getMod(scores.con),
+    int: getMod(scores.int),
+    sab: getMod(scores.sab),
+    car: getMod(scores.car)
+  };
+
+  const cloakBonus = cloakActive ? 1 : 0;
+  const baseMaxHp = 8 + (level - 1) * 7;
+  const maxHp = baseMaxHp + (buffs.aid ? 5 : 0);
+
+  const baseAc = level === 1 ? 10 + mods.des + cloakBonus : 10 + mods.des + mods.sab + cloakBonus;
+  const ac =
+    baseAc +
+    (buffs.shield ? 5 : 0) +
+    (buffs.shieldOfFaith ? 2 : 0);
+
+  const speed =
+    level >= 11 ? '15m' : level >= 7 ? '13,5m' : level >= 3 ? '12m' : '9m';
+
+  const martialDie = monkLevel >= 11 ? 10 : monkLevel >= 5 ? 8 : 6;
+  const maxKi = monkLevel >= 2 ? monkLevel : 0;
+  const maxChannel = clericLevel >= 6 ? 2 : clericLevel >= 2 ? 1 : 0;
+  const maxEyes = clericLevel >= 1 ? Math.max(1, mods.sab) : 0;
+  const maxSentinel = clericLevel >= 6 ? Math.max(1, mods.sab) : 0;
+  const maxLucky = level >= 9 ? 3 : 0;
+
+  const saves = {
+    for: mods.for + cloakBonus,
+    des: mods.des + cloakBonus,
+    con: mods.con + prof + cloakBonus,
+    int: mods.int + cloakBonus,
+    sab: mods.sab + cloakBonus,
+    car: mods.car + prof + cloakBonus
+  };
+
+  const classLabel =
+    clericLevel > 0
+      ? `Feiticeiro 1 / Monge ${monkLevel} / Clérigo ${clericLevel}`
+      : monkLevel > 0
+      ? `Feiticeiro 1 / Monge ${monkLevel}`
+      : 'Feiticeiro 1';
+
+  const daoAttackBonus = prof + mods.des + (vorpalActive ? 3 : 0);
+  const daoDamageBonus = mods.des + (vorpalActive ? 3 : 0);
+  const unarmedAttackBonus = prof + mods.des;
+  const unarmedDamageBonus = mods.des;
+
+  const sorcDC = 8 + prof + mods.car;
+  const sorcAtk = prof + mods.car;
+  const wisDC = 8 + prof + mods.sab;
+  const wisAtk = prof + mods.sab;
+  const kiDC = 8 + prof + mods.sab;
+
+  const maxSlots = SPELL_SLOTS_BY_LEVEL[level] || { 1: 2 };
+  const maxHdD6 = 1;
+  const maxHdD8 = Math.max(0, level - 1);
+
+  return {
+    level,
+    monkLevel,
+    clericLevel,
+    prof,
+    scores,
+    mods,
+    cloakBonus,
+    baseMaxHp,
+    maxHp,
+    baseAc,
+    ac,
+    speed,
+    martialDie,
+    maxKi,
+    maxChannel,
+    maxEyes,
+    maxSentinel,
+    maxLucky,
+    saves,
+    classLabel,
+    daoAttackBonus,
+    daoDamageBonus,
+    unarmedAttackBonus,
+    unarmedDamageBonus,
+    sorcDC,
+    sorcAtk,
+    wisDC,
+    wisAtk,
+    kiDC,
+    maxSlots,
+    maxHdD6,
+    maxHdD8
+  };
+}
+
+function getDefaultState() {
+  return {
+    level: 2,
+    hp: 15,
+    tempHp: 0,
+    deathSaves: { successes: 0, failures: 0 },
+    slotsUsed: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+    kiUsed: 0,
+    hdUsed: { d6: 0, d8: 0 },
+    resourcesUsed: {
+      strengthOfGrave: false,
+      lucky: 0,
+      channelDivinity: 0,
+      eyesOfGrave: 0,
+      sentinel: 0,
+      detectMagic: false,
+      mistyStep: false
+    },
+    buffs: {
+      shield: false,
+      dodge: false,
+      shieldOfFaith: false,
+      bless: false,
+      aid: false,
+      deathWard: false,
+      blessedStrikes: false
+    },
+    highElfCantrip: 'Ilusão Menor',
+    vorpalActive: false,
+    equipment: INITIAL_EQUIPMENT,
+    coins: { pc: 0, pp: 0, pe: 0, po: 45, pl: 0 },
+    notes: {
+      anotacoesJogador: VERBATIM_LORE.anotacoesJogador,
+      observacoesMestre: VERBATIM_LORE.observacoesMestre,
+      peculiaridades: VERBATIM_LORE.peculiaridades,
+      lembretes: VERBATIM_LORE.lembretes
+    },
+    rollHistory: []
+  };
+}
+
+function rollDie(sides) {
+  return Math.floor(Math.random() * sides) + 1;
+}
+
+function rollMultiple(count, sides) {
+  const rolls = [];
+  for (let i = 0; i < count; i++) {
+    rolls.push(rollDie(sides));
+  }
+  return rolls;
+}
+
+// ============================================================================
+// COMPONENTE PRINCIPAL
+// ============================================================================
+
+export default function App() {
+  const [state, setState] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return {
+          ...getDefaultState(),
+          ...parsed,
+          resourcesUsed: { ...getDefaultState().resourcesUsed, ...(parsed.resourcesUsed || {}) },
+          buffs: { ...getDefaultState().buffs, ...(parsed.buffs || {}) },
+          deathSaves: { ...getDefaultState().deathSaves, ...(parsed.deathSaves || {}) },
+          hdUsed: { ...getDefaultState().hdUsed, ...(parsed.hdUsed || {}) },
+          slotsUsed: { ...getDefaultState().slotsUsed, ...(parsed.slotsUsed || {}) },
+          coins: { ...getDefaultState().coins, ...(parsed.coins || {}) },
+          notes: { ...getDefaultState().notes, ...(parsed.notes || {}) }
+        };
+      }
+    } catch (err) {
+      console.error('Erro ao carregar ficha salva:', err);
+    }
+    return getDefaultState();
+  });
+
+  const [activeTab, setActiveTab] = useState('ataques');
+  const [rollMode, setRollMode] = useState('normal'); // 'adv' | 'normal' | 'dis'
+  const [hpInput, setHpInput] = useState('');
+  const [expanded, setExpanded] = useState({});
+  const [mobileDiceOpen, setMobileDiceOpen] = useState(false);
+
+  // Modais
+  const [levelUpModal, setLevelUpModal] = useState(false);
+  const [shortRestModal, setShortRestModal] = useState(false);
+  const [longRestModal, setLongRestModal] = useState(false);
+  const [resetModal, setResetModal] = useState(false);
+
+  // Discreto: inline input para Força da Tumba quando PV === 0
+  const [gravePromptOpen, setGravePromptOpen] = useState(false);
+  const [graveDamageInput, setGraveDamageInput] = useState('');
+  const [lastGraveFailed, setLastGraveFailed] = useState(null);
+
+  // Rolador livre
+  const [customMod, setCustomMod] = useState(0);
+
+  // Novo item no inventário
+  const [newItemOpen, setNewItemOpen] = useState(false);
+  const [newItemForm, setNewItemForm] = useState({ name: '', qty: 1, desc: '' });
+
+  // Toast discreto
+  const [toast, setToast] = useState(null);
+  const fileInputRef = useRef(null);
+
+  // Persistência automática no localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (err) {
+      console.error('Erro ao salvar no localStorage:', err);
+    }
+  }, [state]);
+
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => {
+      setToast((prev) => (prev === msg ? null : prev));
+    }, 3200);
+  };
+
+  const cloakItem = state.equipment.find((i) => i.id === 'cloak_of_protection');
+  const cloakActive = Boolean(cloakItem && cloakItem.equipped && cloakItem.attuned);
+
+  const stats = useMemo(
+    () => getDerivedStats(state.level, cloakActive, state.buffs, state.vorpalActive),
+    [state.level, cloakActive, state.buffs, state.vorpalActive]
+  );
+
+  const toggleExpand = (id) => {
+    setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  // ============================================================================
+  // SISTEMA DE ROLAGEM E HISTÓRICO
+  // ============================================================================
+
+  const pushLog = (entry) => {
+    const now = new Date();
+    const time = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    setState((prev) => ({
+      ...prev,
+      rollHistory: [{ id: Date.now() + Math.random(), time, ...entry }, ...prev.rollHistory].slice(0, 80)
+    }));
+  };
+
+  const rollD20 = (label, bonus, opts = {}) => {
+    const mode = opts.forceMode || rollMode;
+    const r1 = rollDie(20);
+    const r2 = mode !== 'normal' ? rollDie(20) : null;
+    const chosen = mode === 'adv' ? Math.max(r1, r2) : mode === 'dis' ? Math.min(r1, r2) : r1;
+    const total = chosen + bonus;
+    const isCrit = chosen === 20;
+    const isFumble = chosen === 1;
+
+    const detail =
+      mode === 'normal'
+        ? `1d20 (${chosen}) ${bonus >= 0 ? '+' : '-'} ${Math.abs(bonus)}`
+        : `2d20 [${r1}, ${r2}] → ${chosen} (${mode === 'adv' ? 'Vant.' : 'Desv.'}) ${bonus >= 0 ? '+' : '-'} ${Math.abs(bonus)}`;
+
+    let extraNote = opts.note || '';
+    if (isCrit && opts.isVorpal) {
+      extraNote = extraNote ? `${extraNote} · Vorpal (20 natural)` : 'Vorpal (20 natural)';
+    }
+
+    pushLog({
+      label,
+      formula: detail,
+      total,
+      isCrit,
+      isFumble,
+      note: extraNote
+    });
+
+    return { chosen, total, isCrit, isFumble };
+  };
+
+  const rollDamage = (label, diceList, flatBonus, note = '') => {
+    let sum = flatBonus;
+    const parts = [];
+    diceList.forEach(({ count, sides, tag }) => {
+      const rolls = rollMultiple(count, sides);
+      const sub = rolls.reduce((a, b) => a + b, 0);
+      sum += sub;
+      parts.push(`${count}d${sides}${tag ? ` ${tag}` : ''} [${rolls.join('+')}]`);
+    });
+    if (flatBonus !== 0) {
+      parts.push(`${flatBonus >= 0 ? '+' : '-'} ${Math.abs(flatBonus)}`);
+    }
+
+    pushLog({
+      label,
+      formula: parts.join(' '),
+      total: sum,
+      isCrit: false,
+      isFumble: false,
+      note
+    });
+    return sum;
+  };
+
+  // ============================================================================
+  // CONTROLES DE PV, BUFF, SUBIR NÍVEL E DESCANSOS
+  // ============================================================================
+
+  const applyDamage = () => {
+    const val = parseInt(hpInput, 10);
+    if (!val || val <= 0) return;
+    setState((prev) => {
+      let remaining = val;
+      let newTemp = prev.tempHp;
+      if (newTemp > 0) {
+        const absorbed = Math.min(newTemp, remaining);
+        newTemp -= absorbed;
+        remaining -= absorbed;
+      }
+      const newHp = Math.max(0, prev.hp - remaining);
+      return { ...prev, hp: newHp, tempHp: newTemp };
+    });
+    setHpInput('');
+    setLastGraveFailed(null);
+  };
+
+  const applyHeal = () => {
+    const val = parseInt(hpInput, 10);
+    if (!val || val <= 0) return;
+    setState((prev) => {
+      const newHp = Math.min(stats.maxHp, prev.hp + val);
+      return {
+        ...prev,
+        hp: newHp,
+        deathSaves: newHp > 0 ? { successes: 0, failures: 0 } : prev.deathSaves
+      };
+    });
+    setHpInput('');
+    setGravePromptOpen(false);
+    setLastGraveFailed(null);
+  };
+
+  const applyTempHp = () => {
+    const val = parseInt(hpInput, 10);
+    if (!val || val <= 0) return;
+    setState((prev) => ({ ...prev, tempHp: Math.max(prev.tempHp, val) }));
+    setHpInput('');
+  };
+
+  const toggleBuff = (key) => {
+    setState((prev) => {
+      const nextVal = !prev.buffs[key];
+      let nextHp = prev.hp;
+      if (key === 'aid') {
+        nextHp = nextVal ? prev.hp + 5 : Math.min(prev.hp, stats.baseMaxHp);
+      }
+      return {
+        ...prev,
+        hp: nextHp,
+        buffs: { ...prev.buffs, [key]: nextVal }
+      };
+    });
+  };
+
+  const handleConfirmLevelUp = () => {
+    if (state.level >= 20) return;
+    const nextLevel = state.level + 1;
+    const nextStats = getDerivedStats(nextLevel, cloakActive, state.buffs, state.vorpalActive);
+    const hpDiff = nextStats.maxHp - stats.maxHp;
+    setState((prev) => ({
+      ...prev,
+      level: nextLevel,
+      hp: Math.min(nextStats.maxHp, prev.hp + hpDiff)
+    }));
+    setLevelUpModal(false);
+    showToast(`Nível ${nextLevel} aplicado.`);
+  };
+
+  const handleLevelDown = () => {
+    if (state.level <= 1) return;
+    const prevLevel = state.level - 1;
+    const prevStats = getDerivedStats(prevLevel, cloakActive, state.buffs, state.vorpalActive);
+    setState((prev) => ({
+      ...prev,
+      level: prevLevel,
+      hp: Math.min(prevStats.maxHp, prev.hp),
+      kiUsed: Math.min(prev.kiUsed, prevStats.maxKi)
+    }));
+    showToast(`Ajustado para Nível ${prevLevel}.`);
+  };
+
+  const spendHitDie = (type) => {
+    const sides = type === 'd6' ? 6 : 8;
+    const maxCount = type === 'd6' ? stats.maxHdD6 : stats.maxHdD8;
+    const used = state.hdUsed[type];
+    if (used >= maxCount) return;
+
+    const r = rollDie(sides);
+    const heal = Math.max(1, r + stats.mods.con);
+    pushLog({
+      label: `Descanso Curto (1${type})`,
+      formula: `1${type} (${r}) ${stats.mods.con >= 0 ? '+' : '-'} ${Math.abs(stats.mods.con)} CON`,
+      total: heal,
+      note: 'PV recuperados'
+    });
+
+    setState((prev) => ({
+      ...prev,
+      hp: Math.min(stats.maxHp, prev.hp + heal),
+      hdUsed: { ...prev.hdUsed, [type]: prev.hdUsed[type] + 1 }
+    }));
+  };
+
+  const finishShortRest = () => {
+    setState((prev) => ({
+      ...prev,
+      kiUsed: 0,
+      resourcesUsed: { ...prev.resourcesUsed, channelDivinity: 0 }
+    }));
+    pushLog({
+      label: 'Descanso Curto concluído',
+      formula: 'Recursos de descanso curto restaurados',
+      total: 'OK',
+      note: stats.maxKi > 0 ? 'Ki e Canalizar Divindade restaurados' : 'Concluído'
+    });
+    setShortRestModal(false);
+    showToast('Descanso Curto concluído.');
+  };
+
+  const confirmLongRest = () => {
+    const totalHd = stats.maxHdD6 + stats.maxHdD8;
+    const recoverCount = Math.max(1, Math.floor(totalHd / 2));
+    setState((prev) => {
+      let rem = recoverCount;
+      let d8Used = prev.hdUsed.d8;
+      let d6Used = prev.hdUsed.d6;
+      const recD8 = Math.min(d8Used, rem);
+      d8Used -= recD8;
+      rem -= recD8;
+      const recD6 = Math.min(d6Used, rem);
+      d6Used -= recD6;
+
+      return {
+        ...prev,
+        hp: stats.baseMaxHp,
+        tempHp: 0,
+        deathSaves: { successes: 0, failures: 0 },
+        slotsUsed: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+        kiUsed: 0,
+        hdUsed: { d6: d6Used, d8: d8Used },
+        resourcesUsed: {
+          strengthOfGrave: false,
+          lucky: 0,
+          channelDivinity: 0,
+          eyesOfGrave: 0,
+          sentinel: 0,
+          detectMagic: false,
+          mistyStep: false
+        },
+        buffs: {
+          shield: false,
+          dodge: false,
+          shieldOfFaith: false,
+          bless: false,
+          aid: false,
+          deathWard: false,
+          blessedStrikes: false
+        }
+      };
+    });
+    pushLog({
+      label: 'Descanso Longo concluído',
+      formula: 'PV, espaços de magia e recursos restaurados',
+      total: 'OK',
+      note: 'High Elf: truque racial pode ser trocado na aba Magias.'
+    });
+    setLongRestModal(false);
+    setGravePromptOpen(false);
+    setLastGraveFailed(null);
+    showToast('Descanso Longo concluído. Truque de High Elf disponível para troca na aba Magias.');
+  };
+
+  // ============================================================================
+  // GATILHOS DISCRETOS EM 0 PV
+  // ============================================================================
+
+  const handleUseStrengthOfGrave = (useLuckyReroll = false) => {
+    const dmg = parseInt(graveDamageInput, 10);
+    if (isNaN(dmg) || dmg < 0) return;
+    const dc = 5 + dmg;
+
+    if (useLuckyReroll) {
+      if (state.resourcesUsed.lucky >= stats.maxLucky) return;
+      setState((prev) => ({
+        ...prev,
+        resourcesUsed: { ...prev.resourcesUsed, lucky: prev.resourcesUsed.lucky + 1 }
+      }));
+    }
+
+    const res = rollD20(
+      useLuckyReroll ? 'Força da Tumba (Sortudo · CAR)' : 'Força da Tumba (CAR)',
+      stats.saves.car,
+      { forceMode: 'normal', note: `CD ${dc}` }
+    );
+
+    if (res.total >= dc) {
+      setState((prev) => ({
+        ...prev,
+        hp: 1,
+        deathSaves: { successes: 0, failures: 0 },
+        resourcesUsed: { ...prev.resourcesUsed, strengthOfGrave: true }
+      }));
+      setGravePromptOpen(false);
+      setGraveDamageInput('');
+      setLastGraveFailed(null);
+    } else {
+      setState((prev) => ({
+        ...prev,
+        resourcesUsed: { ...prev.resourcesUsed, strengthOfGrave: true }
+      }));
+      setLastGraveFailed({ dc, dmg });
+    }
+  };
+
+  const handleUseMasteryOfDeath = () => {
+    if (state.level < 12 || state.kiUsed >= stats.maxKi) return;
+    setState((prev) => ({
+      ...prev,
+      hp: 1,
+      kiUsed: prev.kiUsed + 1,
+      deathSaves: { successes: 0, failures: 0 }
+    }));
+    pushLog({
+      label: 'Maestria da Morte',
+      formula: '1 ponto de Ki gasto',
+      total: '1 PV',
+      note: 'Recurso de Monge 11'
+    });
+  };
+
+  const handleConsumeDeathWard = () => {
+    if (!state.buffs.deathWard) return;
+    setState((prev) => ({
+      ...prev,
+      hp: 1,
+      buffs: { ...prev.buffs, deathWard: false },
+      deathSaves: { successes: 0, failures: 0 }
+    }));
+    pushLog({
+      label: 'Proteção contra a Morte',
+      formula: 'Efeito encerrado',
+      total: '1 PV',
+      note: 'Magia de 4º círculo'
+    });
+  };
+
+  // ============================================================================
+  // CONJURAÇÃO E AÇÕES
+  // ============================================================================
+
+  const castSpell = (spell, useFree = false) => {
+    if (spell.circle > 0) {
+      if (useFree && spell.freeKey) {
+        if (state.resourcesUsed[spell.freeKey]) {
+          showToast('Uso gratuito já gasto.');
+          return;
+        }
+        setState((prev) => ({
+          ...prev,
+          resourcesUsed: { ...prev.resourcesUsed, [spell.freeKey]: true }
+        }));
+      } else {
+        const max = stats.maxSlots[spell.circle] || 0;
+        const used = state.slotsUsed[spell.circle] || 0;
+        if (used >= max) {
+          showToast(`Sem espaços de ${spell.circle}º círculo disponíveis.`);
+          return;
+        }
+        setState((prev) => ({
+          ...prev,
+          slotsUsed: { ...prev.slotsUsed, [spell.circle]: used + 1 }
+        }));
+      }
+    }
+
+    if (spell.buffKey) {
+      setState((prev) => {
+        const already = prev.buffs[spell.buffKey];
+        const nextHp =
+          spell.buffKey === 'aid' && !already ? prev.hp + 5 : prev.hp;
+        return {
+          ...prev,
+          hp: nextHp,
+          buffs: { ...prev.buffs, [spell.buffKey]: true }
+        };
+      });
+    }
+
+    pushLog({
+      label: `Conjurar: ${spell.name}`,
+      formula:
+        spell.circle === 0
+          ? 'Truque'
+          : useFree
+          ? 'Uso gratuito (High Elf)'
+          : `Espaço de ${spell.circle}º círculo`,
+      total: 'OK',
+      note: spell.castingTime
+    });
+  };
+
+  const spendKi = (amount, label, activateDodge = false) => {
+    if (state.kiUsed + amount > stats.maxKi) {
+      showToast('Pontos de Ki insuficientes.');
+      return;
+    }
+    setState((prev) => ({
+      ...prev,
+      kiUsed: prev.kiUsed + amount,
+      buffs: activateDodge ? { ...prev.buffs, dodge: true } : prev.buffs
+    }));
+    pushLog({
+      label,
+      formula: `${amount} Ki gasto`,
+      total: `${stats.maxKi - state.kiUsed - amount}/${stats.maxKi} Ki`,
+      note: activateDodge ? 'Esquiva ativada' : ''
+    });
+  };
+
+  // ============================================================================
+  // EXPORTAR / IMPORTAR / RESETAR
+  // ============================================================================
+
+  const handleExport = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `avery-chaplin-nv${state.level}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('JSON exportado.');
+  };
+
+  const handleImport = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const parsed = JSON.parse(ev.target.result);
+        setState({ ...getDefaultState(), ...parsed });
+        showToast('Ficha importada com sucesso.');
+      } catch {
+        showToast('Arquivo JSON inválido.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handleReset = () => {
+    localStorage.removeItem(STORAGE_KEY);
+    setState(getDefaultState());
+    setResetModal(false);
+    setGravePromptOpen(false);
+    setLastGraveFailed(null);
+    showToast('Ficha restaurada para o padrão inicial (Nível 2).');
+  };
+
+  // ============================================================================
+  // DADOS DE HABILIDADES POR CATEGORIA (RECOLHIDAS POR PADRÃO)
+  // ============================================================================
+
+  const featuresByCategory = useMemo(() => {
+    const racial = [
+      {
+        id: 'fey_ancestry',
+        name: 'Ancestralidade Feérica',
+        tag: 'High Elf · Nv 1',
+        desc: 'Você tem Vantagem em salvaguardas para evitar ou encerrar a condição Enfeitiçado, e magia não pode colocá-lo para dormir.'
+      },
+      {
+        id: 'keen_senses',
+        name: 'Sentidos Aguçados',
+        tag: 'High Elf · Nv 1',
+        desc: 'Você tem proficiência na perícia Percepção.'
+      },
+      {
+        id: 'trance',
+        name: 'Transe',
+        tag: 'High Elf · Nv 1',
+        desc: 'Você não precisa dormir e magia não pode colocá-lo para dormir. Você pode concluir um Descanso Longo em 4 horas meditando em um transe semiconsciente.'
+      },
+      {
+        id: 'elven_lineage',
+        name: 'Linhagem Élfica: High Elf (2024)',
+        tag: 'High Elf · Nv 1 / 3 / 5',
+        desc: 'Você conhece um truque da lista de Mago (usando Sabedoria) que pode ser substituído por outro truque de Mago sempre que concluir um Descanso Longo. No nível 3 aprende Detectar Magia e no nível 5 aprende Passo Nebuloso (cada uma sempre preparada, 1x por Descanso Longo sem gastar espaço, podendo também usar espaços de magia).'
+      }
+    ];
+
+    const sorcerer = [
+      {
+        id: 'eyes_of_dark',
+        name: 'Olhos da Escuridão',
+        tag: 'Feiticeiro 1 · Magia das Sombras',
+        desc: 'Você possui Visão no Escuro com alcance de 36 metros (120 pés).'
+      },
+      {
+        id: 'strength_of_grave',
+        name: 'Força da Tumba',
+        tag: 'Feiticeiro 1 · Magia das Sombras',
+        subtle: true,
+        desc: 'Quando dano reduzir você a 0 pontos de vida, você pode fazer uma salvaguarda de Carisma (CD 5 + o dano sofrido). Em um sucesso, você cai para 1 ponto de vida em vez disso. Não pode ser usada se o dano for radiante ou proveniente de um acerto crítico. Após um sucesso, só pode ser usada novamente após um Descanso Longo.'
+      }
+    ];
+
+    const monk = [];
+    if (stats.monkLevel >= 1) {
+      monk.push(
+        {
+          id: 'unarmored_defense',
+          name: 'Defesa sem Armadura',
+          tag: 'Monge 1',
+          desc: 'Enquanto não estiver vestindo nenhuma armadura nem empunhando um escudo, sua Classe de Armadura é igual a 10 + seu modificador de Destreza + seu modificador de Sabedoria.'
+        },
+        {
+          id: 'martial_arts',
+          name: 'Artes Marciais (2024)',
+          tag: 'Monge 1',
+          desc: `Você pode usar Destreza em vez de Força nas jogadas de ataque e dano de Golpes Desarmados e Armas de Monge (incluindo a Dao). Seu dado de dano de Artes Marciais atual é 1d${stats.martialDie}. Você pode realizar um Golpe Desarmado como Ação Bônus e usar Destreza para calcular a CD de Agarrar ou Empurrar.`
+        }
+      );
+    }
+    if (stats.monkLevel >= 2) {
+      monk.push(
+        {
+          id: 'ki_feature',
+          name: 'Pontos de Ki',
+          tag: 'Monge 2',
+          desc: `Você possui ${stats.maxKi} pontos de Ki (recuperados em Descanso Curto ou Longo). Pode gastar 1 Ki para: Rajada de Golpes (2 golpes desarmados como Ação Bônus), Defesa Paciente (Esquiva como Ação Bônus) ou Passo do Vento (Desengajar/Disparada como Ação Bônus e salto dobrado). CD de Ki: ${stats.kiDC}.`
+        },
+        {
+          id: 'dedicated_weapon',
+          name: 'Arma Dedicada',
+          tag: 'Monge 2',
+          desc: 'Sua Dao (Espada Longa) conta como uma Arma de Monge para você, beneficiando-se de Destreza e da escala de Artes Marciais.'
+        },
+        {
+          id: 'unarmored_movement',
+          name: 'Movimento sem Armadura',
+          tag: 'Monge 2',
+          desc: `Seu deslocamento aumenta enquanto não usar armadura ou escudo (atual: ${stats.speed}).`
+        }
+      );
+    }
+    if (stats.monkLevel >= 3) {
+      monk.push(
+        {
+          id: 'touch_of_death',
+          name: 'Toque da Morte',
+          tag: 'Monge 3 · Longa Morte',
+          desc: `Quando você reduz uma criatura a até 1,5m de você a 0 pontos de vida, você ganha pontos de vida temporários iguais ao seu modificador de Sabedoria + seu nível de Monge (atual: ${stats.mods.sab + stats.monkLevel} PV temp).`
+        },
+        {
+          id: 'deflect_missiles',
+          name: 'Defletir Projéteis',
+          tag: 'Monge 3',
+          desc: `Como Reação ao ser atingido por um ataque com arma à distância, você reduz o dano em 1d10 + ${stats.mods.des + stats.monkLevel} (mod DES + nível de Monge). Se reduzir o dano a 0, pode apanhar o projétil se tiver uma mão livre.`
+        }
+      );
+    }
+    if (stats.monkLevel >= 4) {
+      monk.push({
+        id: 'slow_fall',
+        name: 'Queda Lenta',
+        tag: 'Monge 4',
+        desc: `Como Reação ao cair, você reduz qualquer dano de queda que sofrer em um valor igual a 5 × seu nível de Monge (atual: ${stats.monkLevel * 5}).`
+      });
+    }
+    if (stats.monkLevel >= 5) {
+      monk.push(
+        {
+          id: 'extra_attack',
+          name: 'Ataque Extra',
+          tag: 'Monge 5',
+          desc: 'Você pode atacar duas vezes, em vez de uma, sempre que realizar a ação de Ataque no seu turno.'
+        },
+        {
+          id: 'stunning_strike',
+          name: 'Ataque Atordoante',
+          tag: 'Monge 5',
+          desc: `Ao acertar uma criatura com um ataque corpo a corpo, você pode gastar 1 ponto de Ki. O alvo deve passar em uma salvaguarda de Constituição (CD ${stats.kiDC}) ou ficará Atordoado até o final do seu próximo turno.`
+        }
+      );
+    }
+    if (stats.monkLevel >= 6) {
+      monk.push(
+        {
+          id: 'hour_of_reaping',
+          name: 'Hora da Colheita',
+          tag: 'Monge 6 · Longa Morte',
+          desc: `Como uma Ação, cada criatura a até 9 metros que puder ver você deve passar em uma salvaguarda de Sabedoria (CD ${stats.kiDC}) ou ficará Amedrontada em relação a você até o final do seu próximo turno.`
+        },
+        {
+          id: 'ki_empowered',
+          name: 'Golpes Energizados',
+          tag: 'Monge 6',
+          desc: 'Seus golpes desarmados contam como mágicos para fins de superar resistência e imunidade a ataques e danos não mágicos.'
+        }
+      );
+    }
+    if (stats.monkLevel >= 7) {
+      monk.push(
+        {
+          id: 'evasion',
+          name: 'Evasão',
+          tag: 'Monge 7',
+          desc: 'Quando submetido a um efeito que permita uma salvaguarda de Destreza para sofrer apenas metade do dano, você não sofre dano algum se passar e sofre apenas metade se falhar.'
+        },
+        {
+          id: 'stillness_of_mind',
+          name: 'Quietude Mental',
+          tag: 'Monge 7',
+          desc: 'Você pode usar sua Ação para encerrar um efeito em si mesmo que esteja lhe causando a condição Enfeitiçado ou Amedrontado.'
+        }
+      );
+    }
+    if (stats.monkLevel >= 9) {
+      monk.push({
+        id: 'unarmored_imp',
+        name: 'Movimento sem Armadura Aprimorado',
+        tag: 'Monge 9',
+        desc: 'Você ganha a capacidade de se mover ao longo de superfícies verticais e sobre líquidos no seu turno sem cair durante o movimento.'
+      });
+    }
+    if (stats.monkLevel >= 10) {
+      monk.push({
+        id: 'purity_of_body',
+        name: 'Pureza do Corpo',
+        tag: 'Monge 10',
+        desc: 'Você se torna imune a doenças, dano de veneno e à condição Envenenado.'
+      });
+    }
+    if (stats.monkLevel >= 11) {
+      monk.push({
+        id: 'mastery_of_death',
+        name: 'Maestria da Morte',
+        tag: 'Monge 11 · Longa Morte',
+        subtle: true,
+        desc: 'Quando você é reduzido a 0 pontos de vida, pode gastar 1 ponto de Ki (sem gastar ação) para ficar com 1 ponto de vida em vez disso.'
+      });
+    }
+
+    const cleric = [];
+    if (stats.clericLevel >= 1) {
+      cleric.push(
+        {
+          id: 'circle_of_mortality',
+          name: 'Círculo da Mortalidade',
+          tag: 'Clérigo 1 · Sepultura',
+          desc: 'Ao conjurar uma magia que restaura pontos de vida a uma criatura com 0 PV, use o maior número possível para cada dado em vez de rolar. Você também aprende o truque Estabilizar com alcance de 9m e tempo de conjuração de 1 Ação Bônus.'
+        },
+        {
+          id: 'eyes_of_grave',
+          name: 'Olhos da Sepultura',
+          tag: 'Clérigo 1 · Sepultura',
+          desc: `Como uma Ação, você abre sua percepção para detectar a localização de qualquer morto-vivo a até 18m que não esteja atrás de cobertura total (${stats.maxEyes} usos por Descanso Longo).`
+        }
+      );
+    }
+    if (stats.clericLevel >= 2) {
+      cleric.push({
+        id: 'channel_divinity',
+        name: 'Canalizar Divindade: Caminho para a Sepultura',
+        tag: 'Clérigo 2 · Sepultura',
+        desc: `Como uma Ação, escolha uma criatura visível a até 9m e amaldiçoe-a até o final do seu próximo turno. Na próxima vez que você ou um aliado acertar a criatura amaldiçoada com um ataque, ela tem Vulnerabilidade a todo o dano desse ataque (${stats.maxChannel} uso(s) por Descanso Curto ou Longo). Também permite usar Expulsar Mortos-Vivos.`
+      });
+    }
+    if (stats.clericLevel >= 6) {
+      cleric.push({
+        id: 'sentinel_deaths_door',
+        name: 'Sentinela às Portas da Morte',
+        tag: 'Clérigo 6 · Sepultura',
+        subtle: true,
+        desc: `Como Reação quando você ou uma criatura que você possa ver a até 9 metros sofrer um acerto crítico, você pode transformar esse acerto em um acerto normal, cancelando quaisquer efeitos desencadeados pelo crítico (${stats.maxSentinel} usos por Descanso Longo).`
+      });
+    }
+    if (stats.clericLevel >= 8) {
+      cleric.push({
+        id: 'blessed_strikes',
+        name: 'Golpes Abençoados',
+        tag: 'Clérigo 8',
+        desc: 'Uma vez por turno, quando você acerta uma criatura com um ataque com arma ou ataque desarmado, pode causar +1d8 de dano radiante extra ao alvo.'
+      });
+    }
+
+    const other = [
+      {
+        id: 'haunted_one',
+        name: 'Antecedente: Tocado pelo Limiar (Haunted One)',
+        tag: 'Antecedente',
+        desc: 'Pessoas comuns reconhecem o peso no seu olhar e tendem a oferecer abrigo ou ajuda básica quando percebem que você enfrentou horrores maiores do que a maioria suportaria.'
+      }
+    ];
+    if (state.level >= 9) {
+      other.push({
+        id: 'lucky_feat',
+        name: 'Talento: Sortudo (Lucky)',
+        tag: 'Nível 9',
+        desc: 'Você possui 3 pontos de sorte (recuperados em Descanso Longo). Sempre que fizer uma jogada de ataque, teste de atributo ou salvaguarda, pode gastar 1 ponto de sorte para rolar um d20 adicional e escolher qual resultado usar. Também pode gastar 1 ponto quando um ataque for feito contra você.'
+      });
+    }
+
+    return { racial, sorcerer, monk, cleric, other };
+  }, [state.level, stats]);
+
+  const unlockedSpells = useMemo(
+    () => SPELLS_CATALOG.filter((s) => s.minLevel <= state.level),
+    [state.level]
+  );
+
+  const highElfCantripObj =
+    HIGH_ELF_CANTRIPS.find((c) => c.name === state.highElfCantrip) || HIGH_ELF_CANTRIPS[0];
+
+  const boomingBonusDice = state.level >= 17 ? 3 : state.level >= 11 ? 2 : state.level >= 5 ? 1 : 0;
+  const boomingMoveDice = state.level >= 17 ? 4 : state.level >= 11 ? 3 : state.level >= 5 ? 2 : 1;
+
+  const attunedCount = state.equipment.filter((i) => i.attuned).length;
+
+  // ============================================================================
+  // PAINEL LATERAL DE ROLAGEM (DESKTOP E MOBILE DRAWER)
+  // ============================================================================
+
+  const DicePanelContent = (
+    <div className="flex flex-col h-full bg-[#141417] border-l border-[#26262a]">
+      <div className="p-4 border-b border-[#26262a] flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Dices className="w-4 h-4 text-[#f97316]" />
+          <h2 className="font-serif text-base font-semibold text-zinc-100">Rolador & Histórico</h2>
+        </div>
+        <div className="flex items-center gap-2">
+          {state.rollHistory.length > 0 && (
+            <button
+              onClick={() => setState((prev) => ({ ...prev, rollHistory: [] }))}
+              className="text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+              title="Limpar histórico"
+            >
+              Limpar
+            </button>
+          )}
+          {mobileDiceOpen && (
+            <button
+              onClick={() => setMobileDiceOpen(false)}
+              className="lg:hidden p-1 text-zinc-400 hover:text-zinc-100"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Modo de Rolagem Global */}
+      <div className="p-3 border-b border-[#26262a] space-y-3">
+        <div className="grid grid-cols-3 gap-1 bg-[#0d0d0f] p-1 rounded-lg border border-[#26262a]">
+          {[
+            { id: 'dis', label: 'Desv.' },
+            { id: 'normal', label: 'Normal' },
+            { id: 'adv', label: 'Vant.' }
+          ].map((m) => (
+            <button
+              key={m.id}
+              onClick={() => setRollMode(m.id)}
+              className={`py-1.5 text-xs font-medium rounded-md transition-colors ${
+                rollMode === m.id
+                  ? 'bg-[#ea580c] text-white'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Dados Rápidos */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] uppercase tracking-wider text-zinc-500">Rolagem Livre</span>
+            <div className="flex items-center gap-1">
+              <span className="text-[11px] text-zinc-500">Mod:</span>
+              <input
+                type="number"
+                value={customMod}
+                onChange={(e) => setCustomMod(parseInt(e.target.value, 10) || 0)}
+                className="w-12 bg-[#0d0d0f] border border-[#26262a] rounded px-1.5 py-0.5 text-xs text-center text-zinc-100 tabular-nums"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-4 gap-1.5">
+            {[4, 6, 8, 10, 12, 20, 100].map((sides) => (
+              <button
+                key={sides}
+                onClick={() => {
+                  if (sides === 20) {
+                    rollD20('Rolagem Livre (d20)', customMod);
+                  } else {
+                    const r = rollDie(sides);
+                    pushLog({
+                      label: `Rolagem Livre (d${sides})`,
+                      formula: `1d${sides} (${r}) ${customMod >= 0 ? '+' : '-'} ${Math.abs(customMod)}`,
+                      total: r + customMod
+                    });
+                  }
+                }}
+                className="py-1.5 text-xs font-medium bg-[#1a1a1e] hover:bg-[#232328] border border-[#26262a] hover:border-[#ea580c]/60 rounded-md text-zinc-200 transition-colors tabular-nums"
+              >
+                d{sides}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Log Cronológico */}
+      <div className="flex-1 overflow-y-auto p-3 space-y-2">
+        {state.rollHistory.length === 0 ? (
+          <div className="text-center py-10 text-xs text-zinc-500">
+            Clique em qualquer atributo, perícia, ataque ou magia para registrar rolagens aqui.
+          </div>
+        ) : (
+          state.rollHistory.map((item) => (
+            <div
+              key={item.id}
+              className={`p-2.5 rounded-lg border text-xs ${
+                item.isCrit
+                  ? 'bg-amber-950/30 border-amber-500/50'
+                  : item.isFumble
+                  ? 'bg-red-950/30 border-red-500/50'
+                  : 'bg-[#161619] border-[#26262a]'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-medium text-zinc-200 truncate">{item.label}</div>
+                  <div className="text-[11px] text-zinc-400 mt-0.5 tabular-nums">{item.formula}</div>
+                  {item.note && (
+                    <div className="text-[11px] text-zinc-500 mt-0.5">{item.note}</div>
+                  )}
+                </div>
+                <div className="text-right shrink-0">
+                  <div
+                    className={`text-base font-bold tabular-nums ${
+                      item.isCrit
+                        ? 'text-amber-400'
+                        : item.isFumble
+                        ? 'text-red-400'
+                        : 'text-[#f97316]'
+                    }`}
+                  >
+                    {item.total}
+                  </div>
+                  <div className="text-[10px] text-zinc-600 tabular-nums">{item.time}</div>
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+
+  // ============================================================================
+  // RENDERIZAÇÃO PRINCIPAL
+  // ============================================================================
+
+  const tabs = [
+    { id: 'atributos', label: 'Atributos', icon: Sliders },
+    { id: 'ataques', label: 'Ataques', icon: Swords },
+    { id: 'habilidades', label: 'Habilidades', icon: Zap },
+    { id: 'magias', label: 'Magias', icon: Sparkles },
+    { id: 'equipamento', label: 'Equipamento', icon: Backpack },
+    { id: 'descricao', label: 'Descrição', icon: ScrollText },
+    { id: 'evolucao', label: 'Evolução (1–20)', icon: TrendingUp }
+  ];
+
+  const hpPct = Math.max(0, Math.min(100, (state.hp / stats.maxHp) * 100));
+
+  return (
+    <div className="min-h-screen bg-[#0d0d0f] text-zinc-100 font-sans flex flex-col">
+      {/* ==================================================================== */}
+      {/* BARRA SUPERIOR FIXA                                                  */}
+      {/* ==================================================================== */}
+      <header className="sticky top-0 z-30 bg-[#111113]/95 backdrop-blur border-b border-[#26262a]">
+        <div className="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-lg bg-[#161619] border border-[#ea580c]/40 flex items-center justify-center shrink-0">
+              <Swords className="w-5 h-5 text-[#f97316]" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-serif text-lg sm:text-xl font-bold text-zinc-100 truncate">
+                  {VERBATIM_LORE.nome}
+                </h1>
+                <span className="text-xs italic text-zinc-400 hidden sm:inline">
+                  {VERBATIM_LORE.frase}
+                </span>
+                <span className="px-2 py-0.5 text-[11px] font-medium rounded-full bg-[#ea580c]/15 text-[#f97316] border border-[#ea580c]/30 tabular-nums">
+                  Nível {state.level} · {stats.classLabel}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-500 mt-0.5">
+                <span>High Elf (2024)</span>
+                <span>·</span>
+                <span>{VERBATIM_LORE.alinhamento}</span>
+                <span>·</span>
+                <span className="text-emerald-500/80 flex items-center gap-1">
+                  <Check className="w-3 h-3" /> Salvo no navegador
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Ações Rápidas da Barra Superior */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex items-center rounded-lg overflow-hidden border border-[#ea580c]/50">
+              <button
+                onClick={handleLevelDown}
+                disabled={state.level <= 1}
+                className="px-2 py-1.5 text-xs bg-[#161619] hover:bg-[#1f1f24] text-zinc-400 hover:text-zinc-100 disabled:opacity-30 transition-colors"
+                title="Reduzir 1 nível"
+              >
+                -1
+              </button>
+              <button
+                onClick={() => setLevelUpModal(true)}
+                disabled={state.level >= 20}
+                className="px-3 py-1.5 text-xs font-semibold bg-[#ea580c] hover:bg-[#f97316] text-white disabled:opacity-40 transition-colors flex items-center gap-1"
+              >
+                <Plus className="w-3.5 h-3.5" /> Subir de Nível
+              </button>
+            </div>
+
+            <button
+              onClick={() => setShortRestModal(true)}
+              className="px-2.5 py-1.5 text-xs bg-[#161619] hover:bg-[#1f1f24] border border-[#26262a] rounded-lg text-zinc-200 flex items-center gap-1.5 transition-colors"
+            >
+              <Sun className="w-3.5 h-3.5 text-[#f97316]" />
+              <span className="hidden sm:inline">Descanso Curto</span>
+            </button>
+
+            <button
+              onClick={() => setLongRestModal(true)}
+              className="px-2.5 py-1.5 text-xs bg-[#161619] hover:bg-[#1f1f24] border border-[#26262a] rounded-lg text-zinc-200 flex items-center gap-1.5 transition-colors"
+            >
+              <Moon className="w-3.5 h-3.5 text-[#f97316]" />
+              <span className="hidden sm:inline">Descanso Longo</span>
+            </button>
+
+            <button
+              onClick={handleExport}
+              className="p-1.5 text-xs bg-[#161619] hover:bg-[#1f1f24] border border-[#26262a] rounded-lg text-zinc-300 transition-colors"
+              title="Exportar JSON"
+            >
+              <Download className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="p-1.5 text-xs bg-[#161619] hover:bg-[#1f1f24] border border-[#26262a] rounded-lg text-zinc-300 transition-colors"
+              title="Importar JSON"
+            >
+              <Upload className="w-3.5 h-3.5" />
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json"
+              onChange={handleImport}
+              className="hidden"
+            />
+
+            <button
+              onClick={() => setResetModal(true)}
+              className="p-1.5 text-xs bg-[#161619] hover:bg-red-950/50 border border-[#26262a] hover:border-red-800/60 rounded-lg text-zinc-400 hover:text-red-300 transition-colors"
+              title="Resetar Ficha"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Toast Discreto */}
+      {toast && (
+        <div className="fixed bottom-4 left-4 z-50 bg-[#1a1a1f] border border-[#ea580c]/50 text-zinc-100 text-xs px-4 py-2.5 rounded-lg shadow-xl">
+          {toast}
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* CORPO PRINCIPAL (2 COLUNAS NO DESKTOP)                               */}
+      {/* ==================================================================== */}
+      <div className="flex-1 max-w-[1600px] w-full mx-auto flex">
+        {/* Coluna Esquerda (~72%) */}
+        <main className="flex-1 min-w-0 p-4 sm:p-5 space-y-5">
+          {/* FAIXA RESUMO COMPACTA NO TOPO */}
+          <section className="grid grid-cols-1 md:grid-cols-12 gap-3">
+            {/* Card PV */}
+            <div className="md:col-span-5 bg-[#161619] border border-[#26262a] rounded-xl p-3.5 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Heart className="w-4 h-4 text-[#f97316]" />
+                  <span className="text-xs uppercase tracking-wider text-zinc-400 font-medium">
+                    Pontos de Vida
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-1.5 tabular-nums">
+                  <span className="text-2xl font-bold text-zinc-100">{state.hp}</span>
+                  <span className="text-sm text-zinc-500">/ {stats.maxHp}</span>
+                  {state.tempHp > 0 && (
+                    <span className="ml-1 px-1.5 py-0.5 text-[11px] rounded bg-sky-950/60 text-sky-300 border border-sky-800/50">
+                      +{state.tempHp} temp
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Barra de PV */}
+              <div className="w-full h-2 bg-[#0d0d0f] rounded-full overflow-hidden my-2.5 border border-[#26262a]">
+                <div
+                  className="h-full bg-[#ea580c] transition-all duration-300"
+                  style={{ width: `${hpPct}%` }}
+                />
+              </div>
+
+              {/* Controles rápidos de Dano / Cura / Temp */}
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  min="1"
+                  placeholder="Valor"
+                  value={hpInput}
+                  onChange={(e) => setHpInput(e.target.value)}
+                  className="w-20 bg-[#0d0d0f] border border-[#26262a] rounded-lg px-2 py-1 text-xs text-zinc-100 tabular-nums focus:outline-none focus:border-[#ea580c]"
+                />
+                <button
+                  onClick={applyDamage}
+                  className="flex-1 py-1 text-xs font-medium bg-red-950/50 hover:bg-red-900/60 border border-red-900/50 text-red-200 rounded-lg transition-colors"
+                >
+                  - Dano
+                </button>
+                <button
+                  onClick={applyHeal}
+                  className="flex-1 py-1 text-xs font-medium bg-emerald-950/50 hover:bg-emerald-900/60 border border-emerald-900/50 text-emerald-200 rounded-lg transition-colors"
+                >
+                  + Cura
+                </button>
+                <button
+                  onClick={applyTempHp}
+                  className="px-2.5 py-1 text-xs font-medium bg-[#1e1e23] hover:bg-[#27272e] border border-[#26262a] text-zinc-300 rounded-lg transition-colors"
+                >
+                  + Temp
+                </button>
+              </div>
+
+              {/* Testes contra a Morte (apenas quando PV === 0) + micro-links discretos */}
+              {state.hp === 0 && (
+                <div className="mt-3 pt-2.5 border-t border-[#26262a] space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-zinc-400">Testes contra a Morte</span>
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-zinc-500">Suc.</span>
+                        {[1, 2, 3].map((n) => (
+                          <button
+                            key={n}
+                            onClick={() =>
+                              setState((prev) => ({
+                                ...prev,
+                                deathSaves: {
+                                  ...prev.deathSaves,
+                                  successes: prev.deathSaves.successes === n ? n - 1 : n
+                                }
+                              }))
+                            }
+                            className={`w-3.5 h-3.5 rounded-full border ${
+                              state.deathSaves.successes >= n
+                                ? 'bg-emerald-500 border-emerald-400'
+                                : 'border-zinc-600'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-zinc-500">Fal.</span>
+                        {[1, 2, 3].map((n) => (
+                          <button
+                            key={n}
+                            onClick={() =>
+                              setState((prev) => ({
+                                ...prev,
+                                deathSaves: {
+                                  ...prev.deathSaves,
+                                  failures: prev.deathSaves.failures === n ? n - 1 : n
+                                }
+                              }))
+                            }
+                            className={`w-3.5 h-3.5 rounded-full border ${
+                              state.deathSaves.failures >= n
+                                ? 'bg-red-500 border-red-400'
+                                : 'border-zinc-600'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Micro-links cinzas extremamente discretos */}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-500">
+                    {!state.resourcesUsed.strengthOfGrave && (
+                      <button
+                        onClick={() => setGravePromptOpen((v) => !v)}
+                        className="hover:text-zinc-300 transition-colors"
+                      >
+                        · usar força da tumba
+                      </button>
+                    )}
+                    {state.level >= 12 && state.kiUsed < stats.maxKi && (
+                      <button
+                        onClick={handleUseMasteryOfDeath}
+                        className="hover:text-zinc-300 transition-colors"
+                      >
+                        · gastar 1 ki (maestria)
+                      </button>
+                    )}
+                    {state.level >= 19 && state.buffs.deathWard && (
+                      <button
+                        onClick={handleConsumeDeathWard}
+                        className="hover:text-zinc-300 transition-colors"
+                      >
+                        · consumir proteção
+                      </button>
+                    )}
+                  </div>
+
+                  {gravePromptOpen && (
+                    <div className="flex items-center gap-1.5 pt-1">
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="Dano"
+                        value={graveDamageInput}
+                        onChange={(e) => setGraveDamageInput(e.target.value)}
+                        className="w-20 bg-[#0d0d0f] border border-[#26262a] rounded px-2 py-1 text-[11px] text-zinc-300 tabular-nums"
+                      />
+                      <button
+                        onClick={() => handleUseStrengthOfGrave(false)}
+                        className="px-2 py-1 text-[11px] bg-[#1d1d22] hover:bg-[#26262c] border border-[#2e2e35] rounded text-zinc-300"
+                      >
+                        rolar CAR
+                      </button>
+                      {lastGraveFailed &&
+                        state.level >= 9 &&
+                        state.resourcesUsed.lucky < stats.maxLucky && (
+                          <button
+                            onClick={() => handleUseStrengthOfGrave(true)}
+                            className="px-2 py-1 text-[11px] bg-[#1d1d22] hover:bg-[#26262c] border border-[#2e2e35] rounded text-zinc-400"
+                          >
+                            sortudo ({stats.maxLucky - state.resourcesUsed.lucky})
+                          </button>
+                        )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Card CA Dinâmica */}
+            <div className="md:col-span-4 bg-[#161619] border border-[#26262a] rounded-xl p-3.5 flex flex-col justify-between">
+              <div className="flex items-start justify-between">
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <Shield className="w-4 h-4 text-[#f97316]" />
+                    <span className="text-xs uppercase tracking-wider text-zinc-400 font-medium">
+                      Classe de Armadura
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-zinc-500 mt-1 tabular-nums">
+                    10 + {stats.mods.des} DES
+                    {state.level >= 2 ? ` + ${stats.mods.sab} SAB` : ''}
+                    {stats.cloakBonus ? ' + 1 Item' : ''}
+                  </div>
+                </div>
+                <div className="text-3xl font-bold text-zinc-100 tabular-nums">{stats.ac}</div>
+              </div>
+
+              {/* Toggles Rápidos de Buffs */}
+              <div className="flex flex-wrap gap-1.5 mt-3">
+                <button
+                  onClick={() => toggleBuff('shield')}
+                  className={`px-2 py-1 text-[11px] rounded-md border transition-colors ${
+                    state.buffs.shield
+                      ? 'bg-[#ea580c]/20 border-[#ea580c] text-[#f97316]'
+                      : 'bg-[#0d0d0f] border-[#26262a] text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  Escudo Arcano (+5)
+                </button>
+                {state.level >= 3 && (
+                  <button
+                    onClick={() => toggleBuff('dodge')}
+                    className={`px-2 py-1 text-[11px] rounded-md border transition-colors ${
+                      state.buffs.dodge
+                        ? 'bg-[#ea580c]/20 border-[#ea580c] text-[#f97316]'
+                        : 'bg-[#0d0d0f] border-[#26262a] text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    Esquiva
+                  </button>
+                )}
+                {state.level >= 13 && (
+                  <>
+                    <button
+                      onClick={() => toggleBuff('shieldOfFaith')}
+                      className={`px-2 py-1 text-[11px] rounded-md border transition-colors ${
+                        state.buffs.shieldOfFaith
+                          ? 'bg-[#ea580c]/20 border-[#ea580c] text-[#f97316]'
+                          : 'bg-[#0d0d0f] border-[#26262a] text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      Escudo da Fé (+2)
+                    </button>
+                    <button
+                      onClick={() => toggleBuff('bless')}
+                      className={`px-2 py-1 text-[11px] rounded-md border transition-colors ${
+                        state.buffs.bless
+                          ? 'bg-[#ea580c]/20 border-[#ea580c] text-[#f97316]'
+                          : 'bg-[#0d0d0f] border-[#26262a] text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      Bênção (+1d4)
+                    </button>
+                  </>
+                )}
+                {state.level >= 15 && (
+                  <button
+                    onClick={() => toggleBuff('aid')}
+                    className={`px-2 py-1 text-[11px] rounded-md border transition-colors ${
+                      state.buffs.aid
+                        ? 'bg-[#ea580c]/20 border-[#ea580c] text-[#f97316]'
+                        : 'bg-[#0d0d0f] border-[#26262a] text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    Ajuda (+5 PV)
+                  </button>
+                )}
+                {state.level >= 19 && (
+                  <button
+                    onClick={() => toggleBuff('deathWard')}
+                    className={`px-2 py-1 text-[11px] rounded-md border transition-colors ${
+                      state.buffs.deathWard
+                        ? 'bg-zinc-800 border-zinc-500 text-zinc-200'
+                        : 'bg-[#0d0d0f] border-[#26262a] text-zinc-500 hover:text-zinc-300'
+                    }`}
+                  >
+                    Proteção
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Cards Rápidos: Iniciativa, Deslocamento, Proficiência, Percepção Passiva */}
+            <div className="md:col-span-3 grid grid-cols-2 gap-2">
+              <button
+                onClick={() => rollD20('Iniciativa', stats.mods.des)}
+                className="bg-[#161619] hover:bg-[#1c1c21] border border-[#26262a] hover:border-[#ea580c]/60 rounded-xl p-2.5 text-left transition-colors"
+              >
+                <div className="text-[10px] uppercase tracking-wider text-zinc-500">Iniciativa</div>
+                <div className="text-xl font-bold text-[#f97316] mt-0.5 tabular-nums">
+                  {fmtMod(stats.mods.des)}
+                </div>
+              </button>
+
+              <div className="bg-[#161619] border border-[#26262a] rounded-xl p-2.5">
+                <div className="text-[10px] uppercase tracking-wider text-zinc-500 flex items-center gap-1">
+                  <Footprints className="w-3 h-3" /> Desloc.
+                </div>
+                <div className="text-xl font-bold text-zinc-100 mt-0.5 tabular-nums">
+                  {stats.speed}
+                </div>
+              </div>
+
+              <div className="bg-[#161619] border border-[#26262a] rounded-xl p-2.5">
+                <div className="text-[10px] uppercase tracking-wider text-zinc-500">Proficiência</div>
+                <div className="text-xl font-bold text-zinc-100 mt-0.5 tabular-nums">
+                  +{stats.prof}
+                </div>
+              </div>
+
+              <div className="bg-[#161619] border border-[#26262a] rounded-xl p-2.5">
+                <div className="text-[10px] uppercase tracking-wider text-zinc-500 flex items-center gap-1">
+                  <Eye className="w-3 h-3" /> Perc. Pass.
+                </div>
+                <div className="text-xl font-bold text-zinc-100 mt-0.5 tabular-nums">
+                  {10 + stats.mods.sab + stats.prof}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* NAVEGAÇÃO DAS 7 ABAS */}
+          <nav className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-[#26262a]">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                    active
+                      ? 'bg-[#ea580c] text-white'
+                      : 'bg-[#161619] text-zinc-400 hover:text-zinc-100 border border-[#26262a]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* ================================================================ */}
+          {/* ABA 1: ATRIBUTOS                                                 */}
+          {/* ================================================================ */}
+          {activeTab === 'atributos' && (
+            <div className="space-y-5">
+              {/* 6 Atributos */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                {ABILITY_META.map((ab) => {
+                  const score = stats.scores[ab.key];
+                  const mod = stats.mods[ab.key];
+                  const isOpen = !!expanded[`ab_${ab.key}`];
+                  return (
+                    <div
+                      key={ab.key}
+                      className="bg-[#161619] border border-[#26262a] rounded-xl p-3 flex flex-col justify-between"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold">
+                          {ab.label}
+                        </span>
+                        <button
+                          onClick={() => toggleExpand(`ab_${ab.key}`)}
+                          className="text-zinc-500 hover:text-zinc-300"
+                          title="Descrição do atributo"
+                        >
+                          <Info className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <button
+                        onClick={() => rollD20(`Teste de ${ab.label}`, mod)}
+                        className="my-2 py-2 rounded-lg bg-[#0d0d0f] hover:bg-[#1c1c21] border border-[#26262a] hover:border-[#ea580c]/60 transition-colors"
+                      >
+                        <div className="text-2xl font-bold text-[#f97316] tabular-nums">
+                          {fmtMod(mod)}
+                        </div>
+                        <div className="text-xs text-zinc-400 tabular-nums">{score}</div>
+                      </button>
+                      {isOpen && (
+                        <p className="text-[11px] text-zinc-400 leading-relaxed pt-1 border-t border-[#26262a]">
+                          {ab.desc}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Salvaguardas + Proficiências/Idiomas/Sentidos */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-5 bg-[#161619] border border-[#26262a] rounded-xl p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-serif text-base font-semibold text-zinc-100">
+                      Salvaguardas
+                    </h3>
+                    {cloakActive && (
+                      <span className="text-[11px] text-zinc-400">+1 Manto ativo</span>
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    {ABILITY_META.map((ab) => {
+                      const isProf = ab.key === 'con' || ab.key === 'car';
+                      const val = stats.saves[ab.key];
+                      return (
+                        <button
+                          key={ab.key}
+                          onClick={() => rollD20(`Salvaguarda de ${ab.label}`, val)}
+                          className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-[#0d0d0f] hover:bg-[#1a1a1f] border border-[#26262a] hover:border-[#ea580c]/50 transition-colors text-xs"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`w-2 h-2 rounded-full ${
+                                isProf ? 'bg-[#f97316]' : 'bg-zinc-700'
+                              }`}
+                            />
+                            <span className="text-zinc-200">{ab.label}</span>
+                          </div>
+                          <span className="font-semibold text-[#f97316] tabular-nums">
+                            {fmtMod(val)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Proficiências, Idiomas e Sentidos */}
+                  <div className="pt-3 border-t border-[#26262a] space-y-2 text-xs">
+                    <div>
+                      <span className="text-zinc-500 uppercase text-[10px] tracking-wider block">
+                        Sentidos
+                      </span>
+                      <span className="text-zinc-300">
+                        Visão no Escuro 36m · Percepção Passiva {10 + stats.mods.sab + stats.prof} · Intuição Passiva{' '}
+                        {10 + stats.mods.sab + stats.prof} · Investigação Passiva {10 + stats.mods.int}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-zinc-500 uppercase text-[10px] tracking-wider block">
+                        Idiomas
+                      </span>
+                      <span className="text-zinc-300">
+                        Comum, Élfico, Common Sign Language, Halfling
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-zinc-500 uppercase text-[10px] tracking-wider block">
+                        Proficiências
+                      </span>
+                      <span className="text-zinc-300">
+                        Armas simples, Espadas curtas, Dao (Arma de Monge)
+                        {stats.clericLevel > 0 ? ', Armaduras leves/médias e Escudos' : ''}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 18 Perícias */}
+                <div className="lg:col-span-7 bg-[#161619] border border-[#26262a] rounded-xl p-4 space-y-3">
+                  <h3 className="font-serif text-base font-semibold text-zinc-100">
+                    Perícias (18)
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {SKILLS_META.map((sk) => {
+                      const val = stats.mods[sk.ability] + (sk.proficient ? stats.prof : 0);
+                      const isOpen = !!expanded[`sk_${sk.key}`];
+                      return (
+                        <div
+                          key={sk.key}
+                          className="rounded-lg bg-[#0d0d0f] border border-[#26262a] overflow-hidden"
+                        >
+                          <div className="flex items-center justify-between px-2.5 py-1.5">
+                            <button
+                              onClick={() => rollD20(`Perícia: ${sk.name}`, val)}
+                              className="flex-1 flex items-center gap-2 text-left text-xs hover:text-[#f97316] transition-colors"
+                            >
+                              <span
+                                className={`w-2 h-2 rounded-full shrink-0 ${
+                                  sk.proficient ? 'bg-[#f97316]' : 'bg-zinc-700'
+                                }`}
+                              />
+                              <span className="text-zinc-200 truncate">{sk.name}</span>
+                              <span className="text-[10px] text-zinc-500 uppercase">
+                                {sk.ability}
+                              </span>
+                            </button>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                onClick={() => rollD20(`Perícia: ${sk.name}`, val)}
+                                className="text-xs font-semibold text-[#f97316] tabular-nums"
+                              >
+                                {fmtMod(val)}
+                              </button>
+                              <button
+                                onClick={() => toggleExpand(`sk_${sk.key}`)}
+                                className="text-zinc-500 hover:text-zinc-300"
+                              >
+                                {isOpen ? (
+                                  <ChevronUp className="w-3.5 h-3.5" />
+                                ) : (
+                                  <ChevronDown className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                          {isOpen && (
+                            <div className="px-2.5 pb-2 pt-1 text-[11px] text-zinc-400 border-t border-[#1e1e22]">
+                              {sk.desc}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ================================================================ */}
+          {/* ABA 2: ATAQUES                                                   */}
+          {/* ================================================================ */}
+          {activeTab === 'ataques' && (
+            <div className="space-y-5">
+              {/* Toggle Golpes Abençoados no Nv 20 */}
+              {state.level >= 20 && (
+                <div className="flex items-center justify-between bg-[#161619] border border-[#26262a] rounded-xl px-4 py-2.5">
+                  <span className="text-xs text-zinc-300">
+                    Golpes Abençoados (+1d8 radiante 1x/turno)
+                  </span>
+                  <button
+                    onClick={() => toggleBuff('blessedStrikes')}
+                    className={`px-3 py-1 text-xs rounded-md border transition-colors ${
+                      state.buffs.blessedStrikes
+                        ? 'bg-[#ea580c] border-[#ea580c] text-white'
+                        : 'bg-[#0d0d0f] border-[#26262a] text-zinc-400'
+                    }`}
+                  >
+                    {state.buffs.blessedStrikes ? 'Ativo na próxima rolagem' : 'Desativado'}
+                  </button>
+                </div>
+              )}
+
+              {/* Armas Principais (APENAS DAO e GOLPE DESARMADO) */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {/* DAO */}
+                <div className="bg-[#161619] border border-[#26262a] rounded-xl p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-serif text-base font-bold text-zinc-100">
+                          Dao {state.vorpalActive && <span className="text-[#f97316]">(Vorpal +3)</span>}
+                        </h3>
+                        <span className="px-1.5 py-0.5 text-[10px] rounded bg-[#0d0d0f] border border-[#26262a] text-zinc-400">
+                          Maestria: Sap
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        Espada Longa · Arma de Monge · Versátil · Cortante
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => toggleExpand('atk_dao')}
+                      className="text-zinc-400 hover:text-zinc-200 p-1"
+                    >
+                      {expanded.atk_dao ? (
+                        <ChevronUp className="w-4 h-4" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <button
+                      onClick={() =>
+                        rollD20('Ataque: Dao', stats.daoAttackBonus, {
+                          isVorpal: state.vorpalActive,
+                          note: 'Maestria Sap: alvo tem desvantagem no próximo ataque'
+                        })
+                      }
+                      className="py-2 px-2.5 rounded-lg bg-[#ea580c] hover:bg-[#f97316] text-white text-xs font-semibold transition-colors tabular-nums"
+                    >
+                      Ataque {fmtMod(stats.daoAttackBonus)}
+                    </button>
+                    <button
+                      onClick={() => {
+                        const dice = [{ count: 1, sides: 8, tag: 'Cortante' }];
+                        if (state.level >= 20 && state.buffs.blessedStrikes) {
+                          dice.push({ count: 1, sides: 8, tag: 'Radiante' });
+                        }
+                        rollDamage('Dano: Dao (1 Mão)', dice, stats.daoDamageBonus);
+                      }}
+                      className="py-2 px-2.5 rounded-lg bg-[#0d0d0f] hover:bg-[#1d1d22] border border-[#26262a] text-zinc-200 text-xs font-medium transition-colors tabular-nums"
+                    >
+                      1 Mão: 1d8{fmtMod(stats.daoDamageBonus)}
+                    </button>
+                    <button
+                      onClick={() => {
+                        const dice = [{ count: 1, sides: 10, tag: 'Cortante' }];
+                        if (state.level >= 20 && state.buffs.blessedStrikes) {
+                          dice.push({ count: 1, sides: 8, tag: 'Radiante' });
+                        }
+                        rollDamage('Dano: Dao (2 Mãos)', dice, stats.daoDamageBonus);
+                      }}
+                      className="py-2 px-2.5 rounded-lg bg-[#0d0d0f] hover:bg-[#1d1d22] border border-[#26262a] text-zinc-200 text-xs font-medium transition-colors tabular-nums"
+                    >
+                      2 Mãos: 1d10{fmtMod(stats.daoDamageBonus)}
+                    </button>
+                    <button
+                      onClick={() => {
+                        rollD20('Ataque: Lâmina Estrondante (Dao)', stats.daoAttackBonus, {
+                          isVorpal: state.vorpalActive,
+                          note: `Se o alvo se mover: +${boomingMoveDice}d8 trovejante`
+                        });
+                        const dice = [{ count: 1, sides: 8, tag: 'Cortante' }];
+                        if (boomingBonusDice > 0) {
+                          dice.push({ count: boomingBonusDice, sides: 8, tag: 'Trovejante' });
+                        }
+                        if (state.level >= 20 && state.buffs.blessedStrikes) {
+                          dice.push({ count: 1, sides: 8, tag: 'Radiante' });
+                        }
+                        rollDamage(
+                          'Dano: Lâmina Estrondante',
+                          dice,
+                          stats.daoDamageBonus,
+                          `+${boomingMoveDice}d8 trovejante se mover`
+                        );
+                      }}
+                      className="py-2 px-2.5 rounded-lg bg-[#1d1d22] hover:bg-[#26262d] border border-[#2e2e36] text-zinc-200 text-xs font-medium transition-colors"
+                    >
+                      Lâm. Estrond.
+                    </button>
+                  </div>
+
+                  {expanded.atk_dao && (
+                    <div className="pt-3 border-t border-[#26262a] space-y-2 text-xs text-zinc-400 leading-relaxed">
+                      <p>
+                        <strong className="text-zinc-200">Versátil:</strong> Pode ser empunhada com
+                        uma mão (1d8) ou com as duas mãos (1d10).
+                      </p>
+                      <p>
+                        <strong className="text-zinc-200">Arma de Monge (2024):</strong> Usa
+                        Destreza nas jogadas de ataque e dano.
+                      </p>
+                      <p>
+                        <strong className="text-zinc-200">Maestria — Sap:</strong> Ao acertar uma
+                        criatura com esta arma, ela tem Desvantagem na próxima jogada de ataque que
+                        fizer antes do início do seu próximo turno.
+                      </p>
+                      {state.vorpalActive && (
+                        <p className="text-[#f97316]">
+                          <strong>Vorpal:</strong> Concede +3 em jogadas de ataque e dano, ignora
+                          resistência a dano cortante e, ao rolar um 20 natural contra uma criatura
+                          com cabeça, decepa uma de suas cabeças (ou causa +6d8 cortante em criaturas
+                          imunes/lendárias).
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* GOLPE DESARMADO */}
+                <div className="bg-[#161619] border border-[#26262a] rounded-xl p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-serif text-base font-bold text-zinc-100">
+                          Golpe Desarmado
+                        </h3>
+                        <span className="px-1.5 py-0.5 text-[10px] rounded bg-[#0d0d0f] border border-[#26262a] text-zinc-400">
+                          Artes Marciais 1d{stats.martialDie}
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        Ação ou Ação Bônus · Contundente {state.level >= 7 ? '· Mágico' : ''}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => toggleExpand('atk_unarmed')}
+                      className="text-zinc-400 hover:text-zinc-200 p-1"
+                    >
+                      {expanded.atk_unarmed ? (
+                        <ChevronUp className="w-4 h-4" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      onClick={() =>
+                        rollD20('Ataque: Golpe Desarmado', stats.unarmedAttackBonus)
+                      }
+                      className="py-2 px-3 rounded-lg bg-[#ea580c] hover:bg-[#f97316] text-white text-xs font-semibold transition-colors tabular-nums"
+                    >
+                      Ataque {fmtMod(stats.unarmedAttackBonus)}
+                    </button>
+                    <button
+                      onClick={() => {
+                        const dice = [{ count: 1, sides: stats.martialDie, tag: 'Contundente' }];
+                        if (state.level >= 20 && state.buffs.blessedStrikes) {
+                          dice.push({ count: 1, sides: 8, tag: 'Radiante' });
+                        }
+                        rollDamage('Dano: Golpe Desarmado', dice, stats.unarmedDamageBonus);
+                      }}
+                      className="py-2 px-3 rounded-lg bg-[#0d0d0f] hover:bg-[#1d1d22] border border-[#26262a] text-zinc-200 text-xs font-medium transition-colors tabular-nums"
+                    >
+                      Dano: 1d{stats.martialDie}
+                      {fmtMod(stats.unarmedDamageBonus)}
+                    </button>
+                  </div>
+
+                  {expanded.atk_unarmed && (
+                    <div className="pt-3 border-t border-[#26262a] space-y-2 text-xs text-zinc-400 leading-relaxed">
+                      <p>
+                        <strong className="text-zinc-200">Artes Marciais (2024):</strong> Usa
+                        Destreza em ataque e dano. Escala do dado: 1d6 (Monge 1–4), 1d8 (Monge
+                        5–10), 1d10 (Monge 11).
+                      </p>
+                      <p>
+                        <strong className="text-zinc-200">Agarrar / Empurrar:</strong> Você pode
+                        usar Destreza em vez de Força para determinar a CD de salvaguarda ao agarrar
+                        ou empurrar com um Golpe Desarmado (CD {8 + stats.prof + stats.mods.des}).
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* AÇÕES, AÇÕES BÔNUS E REAÇÕES */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                {/* AÇÕES EM COMBATE */}
+                <div className="bg-[#161619] border border-[#26262a] rounded-xl p-4 space-y-2.5">
+                  <h4 className="font-serif text-sm font-semibold text-zinc-100 border-b border-[#26262a] pb-2">
+                    Ações em Combate
+                  </h4>
+                  <ActionItem
+                    id="act_attack"
+                    title={state.level >= 6 ? 'Atacar (2 ataques)' : 'Atacar'}
+                    desc="Realiza um ataque corpo a corpo com a Dao ou Golpe Desarmado. A partir do Monge 5 (Nível 6), realiza dois ataques por Ação de Ataque."
+                    expanded={expanded}
+                    toggleExpand={toggleExpand}
+                  />
+                  {state.level >= 4 && (
+                    <ActionItem
+                      id="act_touch_death"
+                      title="Toque da Morte (Passivo)"
+                      desc={`Ao reduzir uma criatura a até 1,5m a 0 PV, ganha ${stats.mods.sab + stats.monkLevel} PV temporários.`}
+                      expanded={expanded}
+                      toggleExpand={toggleExpand}
+                      actionLabel={`+${stats.mods.sab + stats.monkLevel} Temp`}
+                      onAction={() => {
+                        const gain = stats.mods.sab + stats.monkLevel;
+                        setState((prev) => ({ ...prev, tempHp: Math.max(prev.tempHp, gain) }));
+                        pushLog({
+                          label: 'Toque da Morte',
+                          formula: `${stats.mods.sab} SAB + ${stats.monkLevel} Monge`,
+                          total: `+${gain} Temp`
+                        });
+                      }}
+                    />
+                  )}
+                  {state.level >= 7 && (
+                    <ActionItem
+                      id="act_reaping"
+                      title="Hora da Colheita"
+                      desc={`Criaturas a até 9m que puderem vê-lo fazem salvaguarda de SAB (CD ${stats.kiDC}) ou ficam Amedrontadas até o fim do seu próximo turno.`}
+                      expanded={expanded}
+                      toggleExpand={toggleExpand}
+                    />
+                  )}
+                  {state.level >= 8 && (
+                    <ActionItem
+                      id="act_stillness"
+                      title="Quietude Mental"
+                      desc="Encerra um efeito em si mesmo que esteja causando Enfeitiçado ou Amedrontado."
+                      expanded={expanded}
+                      toggleExpand={toggleExpand}
+                    />
+                  )}
+                  {state.level >= 13 && (
+                    <ActionItem
+                      id="act_eyes_grave"
+                      title="Olhos da Sepultura"
+                      desc="Detecta a localização de mortos-vivos a até 18m que não estejam sob cobertura total."
+                      expanded={expanded}
+                      toggleExpand={toggleExpand}
+                      actionLabel={`Usar (${stats.maxEyes - state.resourcesUsed.eyesOfGrave}/${stats.maxEyes})`}
+                      onAction={() => {
+                        if (state.resourcesUsed.eyesOfGrave >= stats.maxEyes) return;
+                        setState((prev) => ({
+                          ...prev,
+                          resourcesUsed: {
+                            ...prev.resourcesUsed,
+                            eyesOfGrave: prev.resourcesUsed.eyesOfGrave + 1
+                          }
+                        }));
+                        pushLog({ label: 'Olhos da Sepultura', formula: 'Ação · 18m', total: 'OK' });
+                      }}
+                    />
+                  )}
+                  {state.level >= 14 && (
+                    <ActionItem
+                      id="act_path_grave"
+                      title="Caminho para a Sepultura"
+                      desc="Canalizar Divindade: amaldiçoa um alvo a 9m; o próximo ataque que o acertar causa Vulnerabilidade a todo o dano."
+                      expanded={expanded}
+                      toggleExpand={toggleExpand}
+                      actionLabel={`Usar (${stats.maxChannel - state.resourcesUsed.channelDivinity}/${stats.maxChannel})`}
+                      onAction={() => {
+                        if (state.resourcesUsed.channelDivinity >= stats.maxChannel) return;
+                        setState((prev) => ({
+                          ...prev,
+                          resourcesUsed: {
+                            ...prev.resourcesUsed,
+                            channelDivinity: prev.resourcesUsed.channelDivinity + 1
+                          }
+                        }));
+                        pushLog({
+                          label: 'Caminho para a Sepultura',
+                          formula: 'Canalizar Divindade',
+                          total: 'OK',
+                          note: 'Próximo ataque causa Vulnerabilidade'
+                        });
+                      }}
+                    />
+                  )}
+                  <ActionItem
+                    id="act_std"
+                    title="Ações Padrão (Disparada, Desengajar, Esquivar, Ajudar)"
+                    desc="Ações básicas disponíveis em qualquer turno de combate conforme as regras padrão de D&D 5e."
+                    expanded={expanded}
+                    toggleExpand={toggleExpand}
+                  />
+                </div>
+
+                {/* AÇÕES BÔNUS */}
+                <div className="bg-[#161619] border border-[#26262a] rounded-xl p-4 space-y-2.5">
+                  <h4 className="font-serif text-sm font-semibold text-zinc-100 border-b border-[#26262a] pb-2">
+                    Ações Bônus
+                  </h4>
+                  <ActionItem
+                    id="ba_unarmed"
+                    title="Golpe Desarmado (Artes Marciais)"
+                    desc={`Realiza 1 Golpe Desarmado (1d${stats.martialDie}${fmtMod(stats.unarmedDamageBonus)}) sem custo de Ki.`}
+                    expanded={expanded}
+                    toggleExpand={toggleExpand}
+                    actionLabel="Rolar"
+                    onAction={() => rollD20('Ação Bônus: Golpe Desarmado', stats.unarmedAttackBonus)}
+                  />
+                  {state.level >= 3 && (
+                    <>
+                      <ActionItem
+                        id="ba_flurry"
+                        title="Rajada de Golpes (1 Ki)"
+                        desc="Gasta 1 ponto de Ki para realizar 2 Golpes Desarmados como Ação Bônus."
+                        expanded={expanded}
+                        toggleExpand={toggleExpand}
+                        actionLabel="1 Ki"
+                        onAction={() => spendKi(1, 'Rajada de Golpes')}
+                      />
+                      <ActionItem
+                        id="ba_patient"
+                        title="Defesa Paciente (1 Ki)"
+                        desc="Gasta 1 ponto de Ki para realizar a ação de Esquiva como Ação Bônus (inimigos têm Desvantagem contra você)."
+                        expanded={expanded}
+                        toggleExpand={toggleExpand}
+                        actionLabel="1 Ki"
+                        onAction={() => spendKi(1, 'Defesa Paciente', true)}
+                      />
+                      <ActionItem
+                        id="ba_step"
+                        title="Passo do Vento (1 Ki)"
+                        desc="Gasta 1 ponto de Ki para Desengajar ou Disparada como Ação Bônus e dobrar a distância de salto."
+                        expanded={expanded}
+                        toggleExpand={toggleExpand}
+                        actionLabel="1 Ki"
+                        onAction={() => spendKi(1, 'Passo do Vento')}
+                      />
+                    </>
+                  )}
+                  {state.level >= 13 && (
+                    <ActionItem
+                      id="ba_spare"
+                      title="Estabilizar (9m)"
+                      desc="Estabiliza uma criatura viva com 0 PV a até 9m como Ação Bônus."
+                      expanded={expanded}
+                      toggleExpand={toggleExpand}
+                    />
+                  )}
+                </div>
+
+                {/* REAÇÕES */}
+                <div className="bg-[#161619] border border-[#26262a] rounded-xl p-4 space-y-2.5">
+                  <h4 className="font-serif text-sm font-semibold text-zinc-100 border-b border-[#26262a] pb-2">
+                    Reações
+                  </h4>
+                  <ActionItem
+                    id="re_aoo"
+                    title="Ataque de Oportunidade"
+                    desc="Quando uma criatura hostil que você possa ver sai do seu alcance, realiza 1 ataque corpo a corpo contra ela."
+                    expanded={expanded}
+                    toggleExpand={toggleExpand}
+                  />
+                  <ActionItem
+                    id="re_shield"
+                    title="Escudo Arcano (1º Círculo)"
+                    desc="Concede +5 na CA até o início do seu próximo turno e bloqueia Mísseis Mágicos."
+                    expanded={expanded}
+                    toggleExpand={toggleExpand}
+                    actionLabel="Conjurar"
+                    onAction={() => castSpell(SPELLS_CATALOG.find((s) => s.id === 'shield'))}
+                  />
+                  <ActionItem
+                    id="re_barbs"
+                    title="Silvery Barbs (1º Círculo)"
+                    desc="Força uma criatura a até 18m a rerrolar um d20 bem-sucedido e usar o menor valor; concede Vantagem a um aliado."
+                    expanded={expanded}
+                    toggleExpand={toggleExpand}
+                    actionLabel="Conjurar"
+                    onAction={() => castSpell(SPELLS_CATALOG.find((s) => s.id === 'silvery_barbs'))}
+                  />
+                  {state.level >= 4 && (
+                    <ActionItem
+                      id="re_deflect"
+                      title="Defletir Projéteis"
+                      desc={`Reduz o dano de um ataque à distância em 1d10 + ${stats.mods.des + stats.monkLevel}.`}
+                      expanded={expanded}
+                      toggleExpand={toggleExpand}
+                      actionLabel="Rolar"
+                      onAction={() =>
+                        rollDamage(
+                          'Defletir Projéteis (Redução)',
+                          [{ count: 1, sides: 10 }],
+                          stats.mods.des + stats.monkLevel
+                        )
+                      }
+                    />
+                  )}
+                  {state.level >= 5 && (
+                    <ActionItem
+                      id="re_slowfall"
+                      title="Queda Lenta"
+                      desc={`Reduz dano de queda em ${stats.monkLevel * 5} pontos.`}
+                      expanded={expanded}
+                      toggleExpand={toggleExpand}
+                    />
+                  )}
+                  {state.level >= 18 && (
+                    <ActionItem
+                      id="re_sentinel"
+                      title="Sentinela às Portas da Morte"
+                      subtle
+                      desc="Transforma um acerto crítico contra você ou aliado a até 9m em um acerto normal."
+                      expanded={expanded}
+                      toggleExpand={toggleExpand}
+                      actionLabel={`${stats.maxSentinel - state.resourcesUsed.sentinel}/${stats.maxSentinel}`}
+                      onAction={() => {
+                        if (state.resourcesUsed.sentinel >= stats.maxSentinel) return;
+                        setState((prev) => ({
+                          ...prev,
+                          resourcesUsed: {
+                            ...prev.resourcesUsed,
+                            sentinel: prev.resourcesUsed.sentinel + 1
+                          }
+                        }));
+                        pushLog({
+                          label: 'Sentinela às Portas da Morte',
+                          formula: 'Reação · 9m',
+                          total: 'Normal'
+                        });
+                      }}
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ================================================================ */}
+          {/* ABA 3: HABILIDADES                                               */}
+          {/* ================================================================ */}
+          {activeTab === 'habilidades' && (
+            <div className="space-y-5">
+              {/* Rastreadores de Recursos Ativos */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {/* Dados de Vida */}
+                <div className="bg-[#161619] border border-[#26262a] rounded-xl p-3.5">
+                  <div className="text-[11px] uppercase tracking-wider text-zinc-500">
+                    Dados de Vida
+                  </div>
+                  <div className="text-sm font-semibold text-zinc-100 mt-1 tabular-nums">
+                    {stats.maxHdD6 - state.hdUsed.d6}/{stats.maxHdD6} d6
+                    {stats.maxHdD8 > 0 && (
+                      <span className="ml-2 text-zinc-400">
+                        · {stats.maxHdD8 - state.hdUsed.d8}/{stats.maxHdD8} d8
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Pontos de Ki */}
+                {stats.maxKi > 0 && (
+                  <div className="bg-[#161619] border border-[#26262a] rounded-xl p-3.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] uppercase tracking-wider text-zinc-500">
+                        Pontos de Ki
+                      </span>
+                      <span className="text-xs font-semibold text-[#f97316] tabular-nums">
+                        {stats.maxKi - state.kiUsed}/{stats.maxKi}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1 mt-2">
+                      {Array.from({ length: stats.maxKi }).map((_, idx) => {
+                        const available = idx < stats.maxKi - state.kiUsed;
+                        return (
+                          <button
+                            key={idx}
+                            onClick={() =>
+                              setState((prev) => ({
+                                ...prev,
+                                kiUsed: available ? prev.kiUsed + 1 : Math.max(0, prev.kiUsed - 1)
+                              }))
+                            }
+                            className={`w-3.5 h-3.5 rounded-full border transition-colors ${
+                              available
+                                ? 'bg-[#ea580c] border-[#f97316]'
+                                : 'bg-[#0d0d0f] border-zinc-700'
+                            }`}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Sortudo */}
+                {stats.maxLucky > 0 && (
+                  <div className="bg-[#161619] border border-[#26262a] rounded-xl p-3.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] uppercase tracking-wider text-zinc-500">
+                        Sortudo
+                      </span>
+                      <span className="text-xs font-semibold text-[#f97316] tabular-nums">
+                        {stats.maxLucky - state.resourcesUsed.lucky}/{stats.maxLucky}
+                      </span>
+                    </div>
+                    <div className="flex gap-1.5 mt-2">
+                      {Array.from({ length: stats.maxLucky }).map((_, idx) => {
+                        const available = idx < stats.maxLucky - state.resourcesUsed.lucky;
+                        return (
+                          <button
+                            key={idx}
+                            onClick={() =>
+                              setState((prev) => ({
+                                ...prev,
+                                resourcesUsed: {
+                                  ...prev.resourcesUsed,
+                                  lucky: available
+                                    ? prev.resourcesUsed.lucky + 1
+                                    : Math.max(0, prev.resourcesUsed.lucky - 1)
+                                }
+                              }))
+                            }
+                            className={`w-4 h-4 rounded border transition-colors ${
+                              available
+                                ? 'bg-[#ea580c] border-[#f97316]'
+                                : 'bg-[#0d0d0f] border-zinc-700'
+                            }`}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Canalizar Divindade */}
+                {stats.maxChannel > 0 && (
+                  <div className="bg-[#161619] border border-[#26262a] rounded-xl p-3.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] uppercase tracking-wider text-zinc-500">
+                        Canalizar Divindade
+                      </span>
+                      <span className="text-xs font-semibold text-[#f97316] tabular-nums">
+                        {stats.maxChannel - state.resourcesUsed.channelDivinity}/{stats.maxChannel}
+                      </span>
+                    </div>
+                    <div className="flex gap-1.5 mt-2">
+                      {Array.from({ length: stats.maxChannel }).map((_, idx) => {
+                        const available =
+                          idx < stats.maxChannel - state.resourcesUsed.channelDivinity;
+                        return (
+                          <button
+                            key={idx}
+                            onClick={() =>
+                              setState((prev) => ({
+                                ...prev,
+                                resourcesUsed: {
+                                  ...prev.resourcesUsed,
+                                  channelDivinity: available
+                                    ? prev.resourcesUsed.channelDivinity + 1
+                                    : Math.max(0, prev.resourcesUsed.channelDivinity - 1)
+                                }
+                              }))
+                            }
+                            className={`w-4 h-4 rounded border transition-colors ${
+                              available
+                                ? 'bg-[#ea580c] border-[#f97316]'
+                                : 'bg-[#0d0d0f] border-zinc-700'
+                            }`}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Listas por Categoria (recolhidas por padrão) */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <FeatureGroup
+                  title="Traços Raciais"
+                  items={featuresByCategory.racial}
+                  expanded={expanded}
+                  toggleExpand={toggleExpand}
+                />
+                <FeatureGroup
+                  title="Feiticeiro"
+                  items={featuresByCategory.sorcerer}
+                  expanded={expanded}
+                  toggleExpand={toggleExpand}
+                />
+                {featuresByCategory.monk.length > 0 && (
+                  <FeatureGroup
+                    title="Monge"
+                    items={featuresByCategory.monk}
+                    expanded={expanded}
+                    toggleExpand={toggleExpand}
+                  />
+                )}
+                {featuresByCategory.cleric.length > 0 && (
+                  <FeatureGroup
+                    title="Clérigo"
+                    items={featuresByCategory.cleric}
+                    expanded={expanded}
+                    toggleExpand={toggleExpand}
+                  />
+                )}
+                <FeatureGroup
+                  title="Antecedente & Talentos"
+                  items={featuresByCategory.other}
+                  expanded={expanded}
+                  toggleExpand={toggleExpand}
+                />
+              </div>
+
+              {/* Rodapé ultra-discreto em letras miúdas para controle de usos defensivos */}
+              <div className="pt-2 border-t border-[#1e1e22] flex flex-wrap items-center gap-4 text-[11px] text-zinc-500">
+                <button
+                  onClick={() =>
+                    setState((prev) => ({
+                      ...prev,
+                      resourcesUsed: {
+                        ...prev.resourcesUsed,
+                        strengthOfGrave: !prev.resourcesUsed.strengthOfGrave
+                      }
+                    }))
+                  }
+                  className="flex items-center gap-1.5 hover:text-zinc-300 transition-colors"
+                >
+                  <span
+                    className={`w-2.5 h-2.5 rounded-sm border ${
+                      !state.resourcesUsed.strengthOfGrave
+                        ? 'bg-zinc-500 border-zinc-400'
+                        : 'border-zinc-700'
+                    }`}
+                  />
+                  <span>força da tumba ({state.resourcesUsed.strengthOfGrave ? '0/1' : '1/1'})</span>
+                </button>
+
+                {stats.maxSentinel > 0 && (
+                  <button
+                    onClick={() =>
+                      setState((prev) => ({
+                        ...prev,
+                        resourcesUsed: {
+                          ...prev.resourcesUsed,
+                          sentinel:
+                            prev.resourcesUsed.sentinel >= stats.maxSentinel
+                              ? 0
+                              : prev.resourcesUsed.sentinel + 1
+                        }
+                      }))
+                    }
+                    className="flex items-center gap-1.5 hover:text-zinc-300 transition-colors"
+                  >
+                    <span>
+                      sentinela ({stats.maxSentinel - state.resourcesUsed.sentinel}/
+                      {stats.maxSentinel})
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ================================================================ */}
+          {/* ABA 4: MAGIAS                                                    */}
+          {/* ================================================================ */}
+          {activeTab === 'magias' && (
+            <div className="space-y-5">
+              {/* Cabeçalho de Conjuração + Espaços */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-5 bg-[#161619] border border-[#26262a] rounded-xl p-4 space-y-3">
+                  <h3 className="font-serif text-sm font-semibold text-zinc-100">
+                    Parâmetros de Conjuração
+                  </h3>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="bg-[#0d0d0f] border border-[#26262a] rounded-lg p-2.5">
+                      <div className="text-[10px] uppercase text-zinc-500">Feiticeiro (CAR)</div>
+                      <div className="mt-1 font-semibold text-zinc-100 tabular-nums">
+                        CD {stats.sorcDC} · Atq {fmtMod(stats.sorcAtk)}
+                      </div>
+                    </div>
+                    <div className="bg-[#0d0d0f] border border-[#26262a] rounded-lg p-2.5">
+                      <div className="text-[10px] uppercase text-zinc-500">
+                        High Elf {stats.clericLevel > 0 ? '/ Clérigo' : ''} (SAB)
+                      </div>
+                      <div className="mt-1 font-semibold text-zinc-100 tabular-nums">
+                        CD {stats.wisDC} · Atq {fmtMod(stats.wisAtk)}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Seletor de Truque High Elf */}
+                  <div className="pt-2 border-t border-[#26262a] flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-zinc-400">Truque High Elf (trocável/DL):</span>
+                    <select
+                      value={state.highElfCantrip}
+                      onChange={(e) =>
+                        setState((prev) => ({ ...prev, highElfCantrip: e.target.value }))
+                      }
+                      className="bg-[#0d0d0f] border border-[#26262a] rounded-md px-2 py-1 text-xs text-zinc-200 focus:outline-none focus:border-[#ea580c]"
+                    >
+                      {HIGH_ELF_CANTRIPS.map((c) => (
+                        <option key={c.name} value={c.name}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Espaços de Magia Clicáveis */}
+                <div className="lg:col-span-7 bg-[#161619] border border-[#26262a] rounded-xl p-4 space-y-3">
+                  <h3 className="font-serif text-sm font-semibold text-zinc-100">
+                    Espaços de Magia
+                  </h3>
+                  <div className="flex flex-wrap gap-3">
+                    {Object.entries(stats.maxSlots).map(([circleStr, max]) => {
+                      const circle = Number(circleStr);
+                      const used = state.slotsUsed[circle] || 0;
+                      const avail = max - used;
+                      return (
+                        <div
+                          key={circle}
+                          className="bg-[#0d0d0f] border border-[#26262a] rounded-lg px-3 py-2 min-w-[115px]"
+                        >
+                          <div className="flex items-center justify-between text-xs mb-1.5">
+                            <span className="text-zinc-400">{circle}º Círculo</span>
+                            <span className="font-semibold text-[#f97316] tabular-nums">
+                              {avail}/{max}
+                            </span>
+                          </div>
+                          <div className="flex gap-1.5">
+                            {Array.from({ length: max }).map((_, idx) => {
+                              const isAvail = idx < avail;
+                              return (
+                                <button
+                                  key={idx}
+                                  onClick={() =>
+                                    setState((prev) => ({
+                                      ...prev,
+                                      slotsUsed: {
+                                        ...prev.slotsUsed,
+                                        [circle]: isAvail
+                                          ? (prev.slotsUsed[circle] || 0) + 1
+                                          : Math.max(0, (prev.slotsUsed[circle] || 0) - 1)
+                                      }
+                                    }))
+                                  }
+                                  className={`w-4 h-4 rounded-full border transition-colors ${
+                                    isAvail
+                                      ? 'bg-[#ea580c] border-[#f97316]'
+                                      : 'bg-transparent border-zinc-700'
+                                  }`}
+                                />
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Lista de Truques e Magias por Círculo */}
+              {[0, 1, 2, 3, 4].map((circle) => {
+                const list =
+                  circle === 0
+                    ? [
+                        {
+                          id: 'high_elf_cantrip',
+                          name: `${highElfCantripObj.name} (High Elf)`,
+                          circle: 0,
+                          source: 'High Elf (SAB)',
+                          ...highElfCantripObj
+                        },
+                        ...unlockedSpells.filter((s) => s.circle === 0)
+                      ]
+                    : unlockedSpells.filter((s) => s.circle === circle);
+
+                if (list.length === 0) return null;
+
+                return (
+                  <div
+                    key={circle}
+                    className="bg-[#161619] border border-[#26262a] rounded-xl p-4 space-y-2.5"
+                  >
+                    <h4 className="font-serif text-sm font-semibold text-zinc-100 border-b border-[#26262a] pb-2">
+                      {circle === 0 ? 'Truques' : `${circle}º Círculo`}
+                    </h4>
+                    <div className="space-y-2">
+                      {list.map((sp) => {
+                        const isOpen = !!expanded[`sp_${sp.id}`];
+                        const hasFree = sp.freeKey && !state.resourcesUsed[sp.freeKey];
+                        return (
+                          <div
+                            key={sp.id}
+                            className="bg-[#0d0d0f] border border-[#26262a] rounded-lg overflow-hidden"
+                          >
+                            <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                              <button
+                                onClick={() => toggleExpand(`sp_${sp.id}`)}
+                                className="flex items-center gap-2 text-left min-w-0 flex-1"
+                              >
+                                {isOpen ? (
+                                  <ChevronUp className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                                ) : (
+                                  <ChevronDown className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                                )}
+                                <span className="text-xs font-medium text-zinc-100 truncate">
+                                  {sp.name}
+                                </span>
+                                <span className="text-[10px] text-zinc-500 hidden sm:inline">
+                                  {sp.castingTime} · {sp.range}
+                                </span>
+                              </button>
+
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {hasFree && (
+                                  <button
+                                    onClick={() => castSpell(sp, true)}
+                                    className="px-2 py-1 text-[11px] rounded bg-[#1d1d22] hover:bg-[#27272e] border border-[#2e2e36] text-zinc-200"
+                                  >
+                                    Usar Grátis
+                                  </button>
+                                )}
+                                <button
+                                  onClick={() => castSpell(sp, false)}
+                                  className="px-2.5 py-1 text-[11px] font-medium rounded bg-[#ea580c] hover:bg-[#f97316] text-white transition-colors"
+                                >
+                                  Conjurar
+                                </button>
+                              </div>
+                            </div>
+
+                            {isOpen && (
+                              <div className="px-3 pb-3 pt-2 border-t border-[#1e1e22] space-y-1.5">
+                                <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-zinc-500">
+                                  <span>Origem: {sp.source}</span>
+                                  <span>Tempo: {sp.castingTime}</span>
+                                  <span>Alcance: {sp.range}</span>
+                                  <span>Comp.: {sp.components}</span>
+                                  <span>Duração: {sp.duration}</span>
+                                </div>
+                                <p
+                                  className={
+                                    sp.subtle
+                                      ? 'text-xs text-zinc-400 leading-relaxed'
+                                      : 'text-xs text-zinc-300 leading-relaxed'
+                                  }
+                                >
+                                  {sp.desc}
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* ================================================================ */}
+          {/* ABA 5: EQUIPAMENTO                                               */}
+          {/* ================================================================ */}
+          {activeTab === 'equipamento' && (
+            <div className="space-y-5">
+              {/* Cabeçalho: Sintonização + Moedas */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-4 bg-[#161619] border border-[#26262a] rounded-xl p-4 flex items-center justify-between">
+                  <div>
+                    <div className="text-xs uppercase tracking-wider text-zinc-500">
+                      Sintonização
+                    </div>
+                    <div className="text-xs text-zinc-400 mt-0.5">Itens mágicos sintonizados</div>
+                  </div>
+                  <div className="text-2xl font-bold text-[#f97316] tabular-nums">
+                    {attunedCount}/3
+                  </div>
+                </div>
+
+                <div className="lg:col-span-8 bg-[#161619] border border-[#26262a] rounded-xl p-4">
+                  <div className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-zinc-500 mb-2">
+                    <Coins className="w-3.5 h-3.5 text-[#f97316]" /> Moedas
+                  </div>
+                  <div className="grid grid-cols-5 gap-2">
+                    {[
+                      { k: 'pc', label: 'PC' },
+                      { k: 'pp', label: 'PP' },
+                      { k: 'pe', label: 'PE' },
+                      { k: 'po', label: 'PO' },
+                      { k: 'pl', label: 'PL' }
+                    ].map((c) => (
+                      <div key={c.k} className="bg-[#0d0d0f] border border-[#26262a] rounded-lg p-2">
+                        <label className="text-[10px] text-zinc-500 block">{c.label}</label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={state.coins[c.k]}
+                          onChange={(e) =>
+                            setState((prev) => ({
+                              ...prev,
+                              coins: { ...prev.coins, [c.k]: Math.max(0, parseInt(e.target.value, 10) || 0) }
+                            }))
+                          }
+                          className="w-full bg-transparent text-sm font-semibold text-zinc-100 tabular-nums focus:outline-none"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Lista de Itens */}
+              <div className="bg-[#161619] border border-[#26262a] rounded-xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-serif text-base font-semibold text-zinc-100">
+                    Inventário & Itens Pessoais
+                  </h3>
+                  <button
+                    onClick={() => setNewItemOpen((v) => !v)}
+                    className="px-2.5 py-1.5 text-xs font-medium bg-[#ea580c] hover:bg-[#f97316] text-white rounded-lg flex items-center gap-1 transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Adicionar Item
+                  </button>
+                </div>
+
+                {newItemOpen && (
+                  <div className="bg-[#0d0d0f] border border-[#26262a] rounded-lg p-3 space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                      <input
+                        type="text"
+                        placeholder="Nome do item"
+                        value={newItemForm.name}
+                        onChange={(e) => setNewItemForm({ ...newItemForm, name: e.target.value })}
+                        className="sm:col-span-3 bg-[#161619] border border-[#26262a] rounded px-2.5 py-1.5 text-xs text-zinc-100"
+                      />
+                      <input
+                        type="number"
+                        min="1"
+                        placeholder="Qtd"
+                        value={newItemForm.qty}
+                        onChange={(e) =>
+                          setNewItemForm({ ...newItemForm, qty: parseInt(e.target.value, 10) || 1 })
+                        }
+                        className="bg-[#161619] border border-[#26262a] rounded px-2.5 py-1.5 text-xs text-zinc-100 tabular-nums"
+                      />
+                    </div>
+                    <textarea
+                      rows={2}
+                      placeholder="Descrição do item..."
+                      value={newItemForm.desc}
+                      onChange={(e) => setNewItemForm({ ...newItemForm, desc: e.target.value })}
+                      className="w-full bg-[#161619] border border-[#26262a] rounded px-2.5 py-1.5 text-xs text-zinc-100"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <button
+                        onClick={() => setNewItemOpen(false)}
+                        className="px-3 py-1 text-xs text-zinc-400 hover:text-zinc-200"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (!newItemForm.name.trim()) return;
+                          setState((prev) => ({
+                            ...prev,
+                            equipment: [
+                              ...prev.equipment,
+                              {
+                                id: `custom_${Date.now()}`,
+                                name: newItemForm.name.trim(),
+                                qty: newItemForm.qty,
+                                desc: newItemForm.desc.trim() || 'Sem descrição adicional.',
+                                magical: false,
+                                attunable: false,
+                                equipped: false,
+                                attuned: false,
+                                fixed: false
+                              }
+                            ]
+                          }));
+                          setNewItemForm({ name: '', qty: 1, desc: '' });
+                          setNewItemOpen(false);
+                        }}
+                        className="px-3 py-1 text-xs bg-[#ea580c] hover:bg-[#f97316] text-white rounded"
+                      >
+                        Salvar Item
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  {state.equipment.map((item) => {
+                    const isOpen = !!expanded[`eq_${item.id}`];
+                    return (
+                      <div
+                        key={item.id}
+                        className="bg-[#0d0d0f] border border-[#26262a] rounded-lg overflow-hidden"
+                      >
+                        <div className="px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                          <button
+                            onClick={() => toggleExpand(`eq_${item.id}`)}
+                            className="flex items-center gap-2 text-left min-w-0 flex-1"
+                          >
+                            {isOpen ? (
+                              <ChevronUp className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                            ) : (
+                              <ChevronDown className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                            )}
+                            <span className="text-xs font-medium text-zinc-100 truncate">
+                              {item.name}
+                            </span>
+                            {item.qty > 1 && (
+                              <span className="text-[11px] text-zinc-500 tabular-nums">
+                                ×{item.qty}
+                              </span>
+                            )}
+                          </button>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {item.id === 'cloak_of_protection' && (
+                              <>
+                                <button
+                                  onClick={() =>
+                                    setState((prev) => ({
+                                      ...prev,
+                                      equipment: prev.equipment.map((e) =>
+                                        e.id === item.id ? { ...e, equipped: !e.equipped } : e
+                                      )
+                                    }))
+                                  }
+                                  className={`px-2 py-0.5 text-[11px] rounded border transition-colors ${
+                                    item.equipped
+                                      ? 'bg-[#ea580c]/20 border-[#ea580c] text-[#f97316]'
+                                      : 'border-[#26262a] text-zinc-500'
+                                  }`}
+                                >
+                                  {item.equipped ? 'Equipado' : 'Guardado'}
+                                </button>
+                                <button
+                                  onClick={() =>
+                                    setState((prev) => ({
+                                      ...prev,
+                                      equipment: prev.equipment.map((e) =>
+                                        e.id === item.id ? { ...e, attuned: !e.attuned } : e
+                                      )
+                                    }))
+                                  }
+                                  className={`px-2 py-0.5 text-[11px] rounded border transition-colors ${
+                                    item.attuned
+                                      ? 'bg-[#ea580c]/20 border-[#ea580c] text-[#f97316]'
+                                      : 'border-[#26262a] text-zinc-500'
+                                  }`}
+                                >
+                                  {item.attuned ? 'Sintonizado' : 'Sintonizar'}
+                                </button>
+                              </>
+                            )}
+
+                            {item.id === 'dao' && (
+                              <button
+                                onClick={() =>
+                                  setState((prev) => ({
+                                    ...prev,
+                                    vorpalActive: !prev.vorpalActive
+                                  }))
+                                }
+                                className={`px-2 py-0.5 text-[11px] rounded border transition-colors ${
+                                  state.vorpalActive
+                                    ? 'bg-[#ea580c]/20 border-[#ea580c] text-[#f97316]'
+                                    : 'border-[#26262a] text-zinc-500 hover:text-zinc-300'
+                                }`}
+                              >
+                                Atributo Vorpal: {state.vorpalActive ? 'Ativo' : 'Pendente'}
+                              </button>
+                            )}
+
+                            {!item.fixed && (
+                              <button
+                                onClick={() =>
+                                  setState((prev) => ({
+                                    ...prev,
+                                    equipment: prev.equipment.filter((e) => e.id !== item.id)
+                                  }))
+                                }
+                                className="p-1 text-zinc-500 hover:text-red-400"
+                                title="Remover item"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {isOpen && (
+                          <div className="px-3 pb-3 pt-2 border-t border-[#1e1e22] text-xs text-zinc-400 leading-relaxed">
+                            {item.desc}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ================================================================ */}
+          {/* ABA 6: DESCRIÇÃO (TEXTOS VERBATIM + COMPLEMENTOS EDITÁVEIS)      */}
+          {/* ================================================================ */}
+          {activeTab === 'descricao' && (
+            <div className="space-y-5">
+              {/* Objetivo em destaque */}
+              <div className="bg-[#161619] border border-[#ea580c]/40 rounded-xl p-4 flex items-center justify-between gap-3">
+                <div>
+                  <span className="text-[10px] uppercase tracking-wider text-[#f97316] font-semibold">
+                    Objetivo
+                  </span>
+                  <p className="font-serif text-base text-zinc-100 mt-0.5">
+                    {VERBATIM_LORE.objetivo}
+                  </p>
+                </div>
+                <span className="text-xs text-zinc-500">Jogador: {VERBATIM_LORE.jogador}</span>
+              </div>
+
+              {/* Aparência */}
+              <div className="bg-[#161619] border border-[#26262a] rounded-xl p-4 space-y-3">
+                <h3 className="font-serif text-base font-semibold text-zinc-100">Aparência</h3>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
+                  {[
+                    { l: 'Idade', v: VERBATIM_LORE.idade },
+                    { l: 'Altura', v: VERBATIM_LORE.altura },
+                    { l: 'Peso', v: VERBATIM_LORE.peso },
+                    { l: 'Olhos', v: VERBATIM_LORE.olhos },
+                    { l: 'Pele', v: VERBATIM_LORE.pele },
+                    { l: 'Cabelos', v: VERBATIM_LORE.cabelos }
+                  ].map((f) => (
+                    <div key={f.l} className="bg-[#0d0d0f] border border-[#26262a] rounded-lg p-2">
+                      <span className="text-[10px] uppercase text-zinc-500 block">{f.l}</span>
+                      <span className="text-zinc-200">{f.v}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-zinc-300 leading-relaxed">{VERBATIM_LORE.descricao}</p>
+              </div>
+
+              {/* Personalidade */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {[
+                  { title: 'Traços de Personalidade', text: VERBATIM_LORE.tracos },
+                  { title: 'Ideais', text: VERBATIM_LORE.ideais },
+                  { title: 'Vínculos', text: VERBATIM_LORE.vinculos },
+                  { title: 'Defeitos', text: VERBATIM_LORE.defeitos }
+                ].map((block) => (
+                  <div
+                    key={block.title}
+                    className="bg-[#161619] border border-[#26262a] rounded-xl p-4 space-y-1.5"
+                  >
+                    <h4 className="font-serif text-sm font-semibold text-zinc-100">{block.title}</h4>
+                    <p className="text-xs text-zinc-300 leading-relaxed">{block.text}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* História & Contexto */}
+              <div className="bg-[#161619] border border-[#26262a] rounded-xl p-4 space-y-3">
+                <h3 className="font-serif text-base font-semibold text-zinc-100">
+                  História & Contexto
+                </h3>
+                <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-line">
+                  {VERBATIM_LORE.historia}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#26262a] text-xs">
+                  <div>
+                    <span className="text-[10px] uppercase text-zinc-500 block">
+                      Aliados e Organizações
+                    </span>
+                    <span className="text-zinc-200">{VERBATIM_LORE.aliados}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase text-zinc-500 block">Símbolo</span>
+                    <span className="text-zinc-200">{VERBATIM_LORE.simbolo}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Complementos Editáveis */}
+              <div className="bg-[#161619] border border-[#26262a] rounded-xl p-4 space-y-3">
+                <h3 className="font-serif text-base font-semibold text-zinc-100">
+                  Complementos (Editáveis)
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {[
+                    { key: 'anotacoesJogador', label: 'Anotações do Jogador' },
+                    { key: 'observacoesMestre', label: 'Observações do Mestre' },
+                    { key: 'peculiaridades', label: 'Peculiaridades e Habilidades Customizadas' },
+                    { key: 'lembretes', label: 'Lembretes e Trilhas' }
+                  ].map((field) => (
+                    <div key={field.key} className="space-y-1">
+                      <label className="text-[11px] uppercase tracking-wider text-zinc-500 block">
+                        {field.label}
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={state.notes[field.key]}
+                        onChange={(e) =>
+                          setState((prev) => ({
+                            ...prev,
+                            notes: { ...prev.notes, [field.key]: e.target.value }
+                          }))
+                        }
+                        className="w-full bg-[#0d0d0f] border border-[#26262a] focus:border-[#ea580c] rounded-lg p-2.5 text-xs text-zinc-200 focus:outline-none"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ================================================================ */}
+          {/* ABA 7: EVOLUÇÃO (1–20)                                           */}
+          {/* ================================================================ */}
+          {activeTab === 'evolucao' && (
+            <div className="space-y-2.5">
+              {LEVEL_TIMELINE.map((item) => {
+                const isCurrent = item.level === state.level;
+                const isUnlocked = item.level <= state.level;
+                return (
+                  <div
+                    key={item.level}
+                    className={`rounded-xl border p-3.5 transition-colors ${
+                      isCurrent
+                        ? 'bg-[#1a1512] border-[#ea580c]'
+                        : isUnlocked
+                        ? 'bg-[#161619] border-[#26262a]'
+                        : 'bg-[#111113] border-[#1f1f24] opacity-65'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`px-2 py-0.5 text-xs font-bold rounded tabular-nums ${
+                            isCurrent
+                              ? 'bg-[#ea580c] text-white'
+                              : isUnlocked
+                              ? 'bg-zinc-800 text-zinc-200'
+                              : 'bg-zinc-900 text-zinc-500'
+                          }`}
+                        >
+                          Nível {item.level}
+                        </span>
+                        <span className="font-serif text-sm font-semibold text-zinc-100">
+                          {item.classAdded}
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-zinc-500 tabular-nums">
+                        +{item.hpGain} PV ({item.hd})
+                      </span>
+                    </div>
+                    <ul className="mt-2 space-y-1 text-xs text-zinc-400 list-disc list-inside">
+                      {item.gains.map((g, idx) => (
+                        <li key={idx}>{g}</li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </main>
+
+        {/* Coluna Direita Desktop: Rolador Fixo (~28-30%) */}
+        <aside className="hidden lg:block w-[340px] xl:w-[370px] shrink-0 sticky top-[65px] h-[calc(100vh-65px)]">
+          {DicePanelContent}
+        </aside>
+      </div>
+
+      {/* Botão Flutuante de Dados no Mobile */}
+      <button
+        onClick={() => setMobileDiceOpen(true)}
+        className="lg:hidden fixed bottom-4 right-4 z-40 w-12 h-12 rounded-full bg-[#ea580c] hover:bg-[#f97316] text-white shadow-xl flex items-center justify-center"
+        title="Abrir Rolador de Dados"
+      >
+        <Dices className="w-5 h-5" />
+      </button>
+
+      {/* Gaveta Mobile do Rolador */}
+      {mobileDiceOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 bg-black/70 flex justify-end">
+          <div className="w-[88vw] max-w-sm h-full">{DicePanelContent}</div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODAIS: SUBIR DE NÍVEL, DESCANSO CURTO, DESCANSO LONGO E RESETAR     */}
+      {/* ==================================================================== */}
+
+      {levelUpModal && state.level < 20 && (
+        <Modal title={`Subir para o Nível ${state.level + 1}`} onClose={() => setLevelUpModal(false)}>
+          {(() => {
+            const next = LEVEL_TIMELINE[state.level];
+            return (
+              <div className="space-y-4 text-xs">
+                <div className="bg-[#0d0d0f] border border-[#26262a] rounded-lg p-3">
+                  <div className="text-[#f97316] font-semibold">{next.classAdded}</div>
+                  <div className="text-zinc-400 mt-0.5">
+                    +{next.hpGain} PV máximos · Dado de Vida +{next.hd}
+                  </div>
+                </div>
+                <ul className="space-y-1.5 text-zinc-300 list-disc list-inside">
+                  {next.gains.map((g, i) => (
+                    <li key={i}>{g}</li>
+                  ))}
+                </ul>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    onClick={() => setLevelUpModal(false)}
+                    className="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-100"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    onClick={handleConfirmLevelUp}
+                    className="px-4 py-1.5 rounded-lg bg-[#ea580c] hover:bg-[#f97316] text-white font-semibold"
+                  >
+                    Confirmar Nível {state.level + 1}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+        </Modal>
+      )}
+
+      {shortRestModal && (
+        <Modal title="Descanso Curto" onClose={() => setShortRestModal(false)}>
+          <div className="space-y-4 text-xs">
+            <p className="text-zinc-400">
+              Gaste Dados de Vida para rolar recuperação de PV (+{stats.mods.con} CON por dado). Ao
+              concluir, Pontos de Ki e Canalizar Divindade são restaurados.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => spendHitDie('d6')}
+                disabled={state.hdUsed.d6 >= stats.maxHdD6}
+                className="p-3 rounded-lg bg-[#0d0d0f] hover:bg-[#1b1b20] border border-[#26262a] disabled:opacity-40 text-left"
+              >
+                <div className="font-semibold text-zinc-100">Gastar 1d6 (Feiticeiro)</div>
+                <div className="text-zinc-400 mt-0.5 tabular-nums">
+                  Restantes: {stats.maxHdD6 - state.hdUsed.d6}/{stats.maxHdD6}
+                </div>
+              </button>
+              <button
+                onClick={() => spendHitDie('d8')}
+                disabled={state.hdUsed.d8 >= stats.maxHdD8}
+                className="p-3 rounded-lg bg-[#0d0d0f] hover:bg-[#1b1b20] border border-[#26262a] disabled:opacity-40 text-left"
+              >
+                <div className="font-semibold text-zinc-100">Gastar 1d8 (Monge/Clérigo)</div>
+                <div className="text-zinc-400 mt-0.5 tabular-nums">
+                  Restantes: {stats.maxHdD8 - state.hdUsed.d8}/{stats.maxHdD8}
+                </div>
+              </button>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                onClick={() => setShortRestModal(false)}
+                className="px-3 py-1.5 text-zinc-400 hover:text-zinc-100"
+              >
+                Fechar
+              </button>
+              <button
+                onClick={finishShortRest}
+                className="px-4 py-1.5 rounded-lg bg-[#ea580c] hover:bg-[#f97316] text-white font-semibold"
+              >
+                Concluir Descanso Curto
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {longRestModal && (
+        <Modal title="Confirmar Descanso Longo" onClose={() => setLongRestModal(false)}>
+          <div className="space-y-4 text-xs">
+            <p className="text-zinc-300 leading-relaxed">
+              Restaurar PV ao máximo, todos os espaços de magia, recursos de descanso longo, metade
+              dos Dados de Vida gastos e limpar buffs temporários?
+            </p>
+            <p className="text-zinc-500">
+              Lembrete High Elf: você pode trocar seu truque racial na aba Magias após o descanso.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                onClick={() => setLongRestModal(false)}
+                className="px-3 py-1.5 text-zinc-400 hover:text-zinc-100"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={confirmLongRest}
+                className="px-4 py-1.5 rounded-lg bg-[#ea580c] hover:bg-[#f97316] text-white font-semibold"
+              >
+                Concluir Descanso Longo
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {resetModal && (
+        <Modal title="Resetar Ficha" onClose={() => setResetModal(false)}>
+          <div className="space-y-4 text-xs">
+            <p className="text-zinc-300">
+              Isso apagará os dados salvos no navegador e retornará a ficha de Avery Chaplin ao
+              estado inicial (Nível 2). Deseja continuar?
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                onClick={() => setResetModal(false)}
+                className="px-3 py-1.5 text-zinc-400 hover:text-zinc-100"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleReset}
+                className="px-4 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-semibold"
+              >
+                Resetar Ficha
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// SUBCOMPONENTES AUXILIARES
+// ============================================================================
+
+function ActionItem({ id, title, desc, subtle, expanded, toggleExpand, actionLabel, onAction }) {
+  const isOpen = !!expanded[id];
+  return (
+    <div className="bg-[#0d0d0f] border border-[#26262a] rounded-lg overflow-hidden">
+      <div className="px-2.5 py-2 flex items-center justify-between gap-2">
+        <button
+          onClick={() => toggleExpand(id)}
+          className="flex items-center gap-1.5 text-left min-w-0 flex-1"
+        >
+          {isOpen ? (
+            <ChevronUp className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+          ) : (
+            <ChevronDown className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+          )}
+          <span className="text-xs text-zinc-200 truncate">{title}</span>
+        </button>
+        {actionLabel && onAction && (
+          <button
+            onClick={onAction}
+            className="px-2 py-0.5 text-[11px] rounded bg-[#1d1d22] hover:bg-[#ea580c] border border-[#2e2e36] hover:border-[#ea580c] text-zinc-200 hover:text-white transition-colors shrink-0"
+          >
+            {actionLabel}
+          </button>
+        )}
+      </div>
+      {isOpen && (
+        <div
+          className={`px-2.5 pb-2.5 pt-1.5 border-t border-[#1e1e22] ${
+            subtle ? 'text-xs text-zinc-400 leading-relaxed' : 'text-xs text-zinc-400 leading-relaxed'
+          }`}
+        >
+          {desc}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FeatureGroup({ title, items, expanded, toggleExpand }) {
+  return (
+    <div className="bg-[#161619] border border-[#26262a] rounded-xl p-4 space-y-2.5">
+      <h4 className="font-serif text-sm font-semibold text-zinc-100 border-b border-[#26262a] pb-2">
+        {title}
+      </h4>
+      <div className="space-y-2">
+        {items.map((f) => {
+          const isOpen = !!expanded[`feat_${f.id}`];
+          return (
+            <div
+              key={f.id}
+              className="bg-[#0d0d0f] border border-[#26262a] rounded-lg overflow-hidden"
+            >
+              <button
+                onClick={() => toggleExpand(`feat_${f.id}`)}
+                className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  {isOpen ? (
+                    <ChevronUp className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                  )}
+                  <span className="text-xs font-medium text-zinc-200 truncate">{f.name}</span>
+                </div>
+                <span className="text-[10px] text-zinc-500 shrink-0">{f.tag}</span>
+              </button>
+              {isOpen && (
+                <div
+                  className={`px-3 pb-3 pt-1.5 border-t border-[#1e1e22] ${
+                    f.subtle
+                      ? 'text-xs text-zinc-400 leading-relaxed'
+                      : 'text-xs text-zinc-300 leading-relaxed'
+                  }`}
+                >
+                  {f.desc}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Modal({ title, onClose, children }) {
+  return (
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-[#161619] border border-[#26262a] rounded-xl max-w-md w-full p-5 shadow-2xl">
+        <div className="flex items-center justify-between mb-3 pb-2 border-b border-[#26262a]">
+          <h3 className="font-serif text-base font-bold text-zinc-100">{title}</h3>
+          <button onClick={onClose} className="text-zinc-400 hover:text-zinc-100">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
